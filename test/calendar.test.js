@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { neonConfig } from '@neondatabase/serverless';
 import handler, { validateEvent } from '../netlify/functions/calendar.js';
 import { authenticatedRequest, AuthenticationError } from '../src/auth.js';
+import { reviewDetails } from '../src/review-details.js';
 
 const oneOff = { club: 'club', title: 'Dance', type: 'Event', recurring: false, date: '2027-02-26', dances: ['Salsa'] };
 
@@ -24,6 +26,21 @@ test('rejects invalid dates, recurrence, URLs and oversized fields', () => {
   assert.throws(() => validateEvent({ ...oneOff, title: 'x'.repeat(161) }), /title/);
 });
 
+test('review details describe one-off and recurring submissions', () => {
+  const clubs = [{ id: 'club', name: 'Dance club' }];
+  const oneOffDetails = Object.fromEntries(reviewDetails({ ...validateEvent(oneOff), venue: 'Main hall', desc: 'All welcome' }, clubs));
+  assert.equal(oneOffDetails.Organizer, 'Dance club');
+  assert.equal(oneOffDetails.Schedule, '2027-02-26');
+  assert.equal(oneOffDetails.Venue, 'Main hall');
+  assert.equal(oneOffDetails['Dance styles'], 'Salsa');
+  assert.equal(oneOffDetails.Description, 'All welcome');
+  const recurring = validateEvent({ ...oneOff, recurring: true, weekday: 5, every: 2, from: '2027-02-26', until: '2027-05-01' });
+  const recurringDetails = Object.fromEntries(reviewDetails(recurring, clubs));
+  assert.equal(recurringDetails.Schedule, 'Every two weeks on Friday');
+  assert.equal(recurringDetails['First date'], '2027-02-26');
+  assert.equal(recurringDetails['Until date'], '2027-05-01');
+});
+
 test('authenticated requests attach a token and surface expired sessions', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ message: 'ok' }));
   const auth = { token: async () => ({ data: { token: 'test-token' } }) };
@@ -35,7 +52,7 @@ test('authenticated requests attach a token and surface expired sessions', async
   await assert.rejects(authenticatedRequest(auth, '/api/submissions'), AuthenticationError);
 });
 
-test('requires a valid authenticated token for submissions and an administrator for review', async t => {
+test('authorizes submissions, review and published-event management', async t => {
   const { publicKey, privateKey } = await generateKeyPair('EdDSA');
   const publicJwk = { ...await exportJWK(publicKey), kid: 'test-key', alg: 'EdDSA', use: 'sig' };
   const server = createServer((request, response) => {
@@ -87,4 +104,61 @@ test('requires a valid authenticated token for submissions and an administrator 
     body: JSON.stringify({ id: '1', status: 'invalid' })
   }));
   assert.equal(adminReview.status, 400);
+
+  const records = new Map([
+    ['1', { status: 'approved', event: validateEvent(oneOff) }],
+    ['2', { status: 'approved', event: validateEvent({ ...oneOff, recurring: true, weekday: 5, every: 2, from: '2027-02-26' }) }],
+    ['3', { status: 'pending', event: validateEvent(oneOff) }],
+    ['4', { status: 'rejected', event: validateEvent(oneOff) }]
+  ]);
+  const originalFetch = neonConfig.fetchFunction;
+  t.after(() => { neonConfig.fetchFunction = originalFetch; });
+  neonConfig.fetchFunction = async (_url, options) => {
+    const { query, params } = JSON.parse(options.body);
+    if (query.startsWith('SELECT id::text, event')) {
+      const rows = [...records].filter(([, record]) => record.status === 'approved')
+        .map(([id, record]) => [id, JSON.stringify(record.event)]);
+      return Response.json({ fields: [{ name: 'id', dataTypeID: 25 }, { name: 'event', dataTypeID: 3802 }], rows });
+    }
+    assert.match(query, /WHERE id = \$\d+::bigint AND status = 'approved'/);
+    const id = params.at(-1);
+    const record = records.get(id);
+    const updated = record?.status === 'approved';
+    if (updated && query.includes('SET event =')) record.event = JSON.parse(params[0]);
+    else if (updated && query.includes("SET status = 'rejected'")) record.status = 'rejected';
+    else assert.ok(!updated, 'Unexpected database mutation');
+    return Response.json({ fields: [{ name: 'id', dataTypeID: 20 }], rows: updated ? [[id]] : [] });
+  };
+  const admin = await token('admin');
+  const visitor = await token('visitor');
+  const mutate = (method, id, bearer, body = oneOff, contentType = 'application/json') => handler(new Request(`https://example.com/api/events?id=${id}`, {
+    method,
+    headers: { ...(bearer ? { authorization: 'Bearer ' + bearer } : {}), 'content-type': contentType },
+    ...(method === 'PUT' ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {})
+  }));
+  for (const method of ['PUT', 'DELETE']) {
+    assert.equal((await mutate(method, '1')).status, 401);
+    assert.equal((await mutate(method, '1', visitor)).status, 401);
+    assert.equal((await mutate(method, '0', admin)).status, 400);
+    assert.equal((await mutate(method, '3', admin)).status, 404);
+    assert.equal((await mutate(method, '4', admin)).status, 404);
+    assert.equal((await mutate(method, '999', admin)).status, 404);
+  }
+  assert.equal((await mutate('PUT', '1', admin, oneOff, 'text/plain')).status, 415);
+  assert.equal((await mutate('PUT', '1', admin, '{')).status, 400);
+  assert.equal((await mutate('PUT', '1', admin, 'x'.repeat(12001))).status, 413);
+  assert.equal((await mutate('PUT', '1', admin, { ...oneOff, date: 'invalid' })).status, 400);
+  assert.equal((await mutate('PUT', '1', admin, { ...oneOff, title: 'Updated event' })).status, 200);
+  assert.equal(records.get('1').event.title, 'Updated event');
+  const weeklyUpdate = { ...oneOff, title: 'Updated series', recurring: true, weekday: 5, every: 2, from: '2027-02-26', until: '2027-05-01' };
+  assert.equal((await mutate('PUT', '2', admin, weeklyUpdate)).status, 200);
+  assert.deepEqual(records.get('2').event, validateEvent(weeklyUpdate));
+  assert.equal((await mutate('DELETE', '2', admin)).status, 200);
+  assert.equal(records.get('2').status, 'rejected');
+  assert.deepEqual(records.get('2').event, validateEvent(weeklyUpdate));
+  assert.equal((await mutate('DELETE', '2', admin)).status, 404);
+  assert.equal((await mutate('PUT', '2', admin)).status, 404);
+  const events = await (await handler(new Request('https://example.com/api/events'))).json();
+  assert.deepEqual(events.map(event => event.eventId), ['1']);
+  assert.equal(events[0].title, 'Updated event');
 });

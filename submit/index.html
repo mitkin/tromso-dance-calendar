@@ -34,8 +34,8 @@
   <main class="page">
     <div class="page-heading">
       <p class="eyebrow">COMMUNITY CALENDAR</p>
-      <h1>Share a dance event</h1>
-      <p>Help more people discover what’s happening on the dance floor in Tromsø.</p>
+      <h1 id="pageTitle">Share a dance event</h1>
+      <p id="pageIntro">Help more people discover what’s happening on the dance floor in Tromsø.</p>
     </div>
     <div class="layout">
       <div class="content">
@@ -43,19 +43,21 @@
           <div class="icon-circle" aria-hidden="true">↗</div>
           <p class="eyebrow">GET STARTED</p>
           <h2 id="authTitle" tabindex="-1">Sign in to submit</h2>
-          <p>Sign in with Google to share your event with the community.</p>
+          <p id="authIntro">Sign in with Google to share your event with the community.</p>
           <button id="googleSignIn" class="button google-button" type="button" disabled>
             <span class="google-mark" aria-hidden="true">G</span> Continue with Google
           </button>
           <p id="authStatus" class="status" role="status">Checking your sign-in…</p>
           <button id="retryAuth" class="text-button" type="button" hidden>Try again</button>
+          <button id="retryAccess" class="text-button" type="button" hidden>Retry access check</button>
+          <button id="retryEvent" class="text-button" type="button" hidden>Retry loading event</button>
           <p class="fine-print">Already signed in as an administrator? Your existing session works here too.</p>
         </section>
 
         <section id="formCard" class="card form-card" aria-labelledby="formTitle" hidden>
           <div class="form-header">
             <div>
-              <p class="eyebrow">EVENT SUBMISSION</p>
+              <p id="formEyebrow" class="eyebrow">EVENT SUBMISSION</p>
               <h2 id="formTitle">Tell us about your event</h2>
               <p>Fields marked <span aria-hidden="true">*</span> are required.</p>
             </div>
@@ -112,14 +114,14 @@
               </div>
             </fieldset>
             <div class="form-actions">
-              <div><strong>Ready to share?</strong><p>We’ll review your submission before it appears on the calendar.</p></div>
-              <button class="button primary" type="submit">Submit for review →</button>
+              <div><strong id="actionTitle">Ready to share?</strong><p id="actionHelp">We’ll review your submission before it appears on the calendar.</p></div>
+              <button id="submitButton" class="button primary" type="submit">Submit for review →</button>
             </div>
             <p id="submitStatus" class="status" role="status" aria-live="polite"></p>
           </form>
         </section>
       </div>
-      <aside class="guide" aria-labelledby="guideTitle">
+      <aside id="submissionGuide" class="guide" aria-labelledby="guideTitle">
         <p class="eyebrow">HOW IT WORKS</p>
         <h2 id="guideTitle">Made for our community</h2>
         <ol>

@@ -1,9 +1,8 @@
-import { api, authenticatedRequest, createCalendarAuth } from './auth.js';
+import { api, AuthenticationError, createCalendarAuth } from './auth.js';
 import { createAccountMenu } from './menu.js';
+import { unpublishEvent } from './events-admin.js';
 
 const $ = id => document.getElementById(id);
-const reviewStatus = $('reviewStatus');
-const reviewBox = $('reviews');
 const menuStatus = $('menuStatus');
 let auth;
 let signedIn = false;
@@ -12,72 +11,41 @@ const menu = createAccountMenu({
     $('loginPanel').hidden = false;
     $('loginTitle').focus();
   },
-  onReview: openReview,
+  onReview() { window.location.href = '/review/'; },
   onSignedOut() {
     signedIn = false;
-    $('adminReview').hidden = true;
-    reviewBox.replaceChildren();
+    window.setCalendarAdmin(false);
     $('loginStatus').textContent = '';
   },
-  onAdmin() {
-    if (window.location.hash === '#review') {
-      history.replaceState(null, '', window.location.pathname + window.location.search);
-      openReview();
+  onPermissions({ isAdmin }) { window.setCalendarAdmin(isAdmin === true); }
+});
+window.addEventListener('calendar-unpublish', async ({ detail }) => {
+  const { button, ...event } = detail;
+  button.disabled = true;
+  try {
+    if (await unpublishEvent(auth, event)) {
+      window.removeCalendarEvent(event.eventId);
+      $('adminStatus').textContent = `${event.title} was removed from the calendar.`;
     }
+  } catch (error) {
+    if (error instanceof AuthenticationError) window.setCalendarAdmin(false);
+    $('adminStatus').textContent = error instanceof AuthenticationError
+      ? 'Your session may have expired or your access changed. Sign in again.'
+      : 'Unable to remove event: ' + error.message;
+  } finally {
+    button.disabled = false;
   }
 });
 $('closeLogin').addEventListener('click', () => {
   $('loginPanel').hidden = true;
   $('navMenu').querySelector('summary').focus();
 });
-$('closeReview').addEventListener('click', () => {
-  $('adminReview').hidden = true;
-  $('navMenu').querySelector('summary').focus();
-});
-
-async function loadReviews() {
-  const items = await authenticatedRequest(auth, '/api/review');
-  reviewBox.replaceChildren();
-  reviewStatus.textContent = items.length ? 'Pending submissions:' : 'No pending submissions.';
-  for (const item of items) {
-    const section = document.createElement('div');
-    section.className = 'review-item';
-    const details = document.createElement('pre');
-    details.textContent = JSON.stringify(item.event, null, 2);
-    section.append(details);
-    for (const [label, result] of [['Approve', 'approved'], ['Reject', 'rejected']]) {
-      const button = document.createElement('button');
-      button.className = 'btn';
-      button.textContent = label;
-      button.onclick = async () => {
-        button.disabled = true;
-        try {
-          await authenticatedRequest(auth, '/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, status: result }) });
-          await loadReviews();
-          if (result === 'approved') window.addCalendarEvents([{ ...item.event, eventId: item.id }]);
-        } catch (error) { reviewStatus.textContent = error.message; button.disabled = false; }
-      };
-      section.append(button);
-    }
-    reviewBox.append(section);
-  }
-}
 async function refreshSession() {
   const { data, error } = await auth.getSession();
   if (error) throw new Error(error.message);
   signedIn = !!data?.session;
-  $('adminReview').hidden = true;
-  reviewBox.replaceChildren();
   if (signedIn) $('loginPanel').hidden = true;
   await menu.setSession(auth, signedIn);
-}
-
-async function openReview() {
-  $('adminReview').hidden = false;
-  $('reviewTitle').focus();
-  reviewStatus.textContent = 'Loading submissions…';
-  try { await loadReviews(); }
-  catch (error) { reviewStatus.textContent = error.message; }
 }
 $('googleSignIn').addEventListener('click', async e => {
   const button = e.currentTarget;

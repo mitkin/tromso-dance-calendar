@@ -57,6 +57,14 @@ export function validateEvent(input) {
   return event;
 }
 
+async function readEvent(request) {
+  if (!(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return { response: error('Expected JSON.', 415) };
+  const raw = await request.text();
+  if (raw.length > 12000) return { response: error('Submission too large.', 413) };
+  try { return { event: validateEvent(JSON.parse(raw)) }; }
+  catch (e) { return { response: error(e instanceof SyntaxError ? 'Invalid JSON.' : e.message, 400) }; }
+}
+
 let jwksUrl;
 let jwks;
 async function authenticatedUser(request) {
@@ -98,13 +106,24 @@ export default async function handler(request) {
       const rows = await sql`SELECT id::text, event FROM calendar_submissions WHERE status = 'approved' ORDER BY id`;
       return json(rows.map(row => ({ ...row.event, eventId: row.id })));
     }
+    if (path === '/api/events' && ['PUT', 'DELETE'].includes(request.method)) {
+      if (!process.env.CALENDAR_ADMIN_USER_ID) throw new Error('Admin authentication is not configured.');
+      if (await authenticatedUser(request) !== process.env.CALENDAR_ADMIN_USER_ID) return error('Not authorized.', 401);
+      const id = new URL(request.url).searchParams.get('id') || '';
+      if (!/^[1-9]\d{0,17}$/.test(id)) return error('Invalid event ID.', 400);
+      if (request.method === 'PUT') {
+        const { event, response } = await readEvent(request);
+        if (response) return response;
+        const rows = await sql`UPDATE calendar_submissions SET event = ${JSON.stringify(event)}::jsonb WHERE id = ${id}::bigint AND status = 'approved' RETURNING id`;
+        return rows.length ? json({ message: 'Event updated.' }) : error('Published event not found.', 404);
+      }
+      const rows = await sql`UPDATE calendar_submissions SET status = 'rejected' WHERE id = ${id}::bigint AND status = 'approved' RETURNING id`;
+      return rows.length ? json({ message: 'Event removed from the calendar.' }) : error('Published event not found.', 404);
+    }
     if (path === '/api/submissions' && request.method === 'POST') {
       if (!await authenticatedUser(request)) return error('Sign in to submit an event.', 401);
-      if (!(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return error('Expected JSON.', 415);
-      const raw = await request.text();
-      if (raw.length > 12000) return error('Submission too large.', 413);
-      let event;
-      try { event = validateEvent(JSON.parse(raw)); } catch (e) { return error(e instanceof SyntaxError ? 'Invalid JSON.' : e.message, 400); }
+      const { event, response } = await readEvent(request);
+      if (response) return response;
       await sql`INSERT INTO calendar_submissions (event) VALUES (${JSON.stringify(event)}::jsonb)`;
       return json({ message: 'Submitted for review.' }, 201);
     }

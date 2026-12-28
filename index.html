@@ -60,6 +60,8 @@ h1{font-size:26px;margin-bottom:6px}
 .meta{color:var(--muted)}
 .desc{margin:6px 0 0}
 .ev a{color:var(--accent);font-weight:700}
+.ev .admin-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ev .admin-actions a{text-decoration:none}
 .go[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff}
 .empty{color:var(--muted)}
 .orgs{margin-top:14px}.orgs .muted{margin-bottom:6px}
@@ -81,8 +83,6 @@ h1{font-size:26px;margin-bottom:6px}
 .form-grid label{display:grid;gap:4px;font-weight:600}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
 textarea{min-height:90px;resize:vertical}
-.review-item{border-top:1px solid var(--line);padding:12px 0}
-.review-item pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 </style>
 </head>
 <body>
@@ -144,20 +144,13 @@ textarea{min-height:90px;resize:vertical}
     <div class="grid" id="cal"></div>
     <section class="agenda" style="margin-top:18px" aria-live="polite">
       <h3 id="dayTitle"></h3>
+      <p id="adminStatus" class="muted" role="status"></p>
       <div id="agenda"></div>
     </section>
   </main>
   <section class="panel upcoming" style="grid-column:1/-1">
     <h3>All upcoming socials</h3>
     <div id="upcoming"></div>
-  </section>
-  <section id="adminReview" class="panel account-panel" aria-labelledby="reviewTitle" hidden>
-    <div class="panel-heading">
-      <h2 id="reviewTitle" tabindex="-1">Review submissions</h2>
-      <button id="closeReview" class="btn" type="button">Close</button>
-    </div>
-    <p id="reviewStatus" role="status"></p>
-    <div id="reviews"></div>
   </section>
   <p id="calendarStatus" class="muted" role="status" style="grid-column:1/-1"></p>
   <footer class="foot" style="grid-column:1/-1">
@@ -180,6 +173,7 @@ const TODAY=new Date();TODAY.setHours(0,0,0,0);
 const OLDEST_VISIBLE=new Date(TODAY);OLDEST_VISIBLE.setDate(OLDEST_VISIBLE.getDate()-7);
 let view=new Date(TODAY.getFullYear(),TODAY.getMonth(),1),sel=key(TODAY);
 let S={on:[],going:[],onTypes:[],onDances:[]};
+let calendarAdmin=false;
 try{const r=localStorage.getItem('tromso-dance');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('tromso-dance',JSON.stringify(S))}catch(e){}};
 
@@ -210,7 +204,7 @@ if(coffeeUrl){$('coffee').href=coffeeUrl;$('coffee').hidden=false;$('coffeeNote'
 const mk=(o,k)=>{
   const first=o.date||k,last=o.endDate||first,multi=last>first;
   const s=!multi||k===first?o.start:'00:00',e=!multi||k===last?o.end:'24:00';
-  return{id:o.eventId?'neon|'+o.eventId+(o.weekday===undefined?'':'|'+k):o.club+'|'+o.title+'|'+first,club:o.club,t:o.title,d:k,s:multi&&k===first&&!o.start?'00:00':s,e:multi&&k===last&&!o.end?'24:00':e,v:o.venue,x:o.desc,u:o.url,nt:!o.start,type:o.type||'Social',dances:o.dances||[],first,last,multi};
+  return{id:o.eventId?'neon|'+o.eventId+(o.weekday===undefined?'':'|'+k):o.club+'|'+o.title+'|'+first,eventId:o.eventId,weekday:o.weekday,club:o.club,t:o.title,d:k,s:multi&&k===first&&!o.start?'00:00':s,e:multi&&k===last&&!o.end?'24:00':e,v:o.venue,x:o.desc,u:o.url,nt:!o.start,type:o.type||'Social',dances:o.dances||[],first,last,multi};
 };
 function eventsOn(k){
   if(k<key(OLDEST_VISIBLE))return [];
@@ -293,7 +287,15 @@ function renderAgenda(){
     if(us){const a=document.createElement('a');a.href=us;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Event page';info.appendChild(a)}
     const bt=document.createElement('button');bt.className='btn go';bt.setAttribute('aria-pressed',g);bt.textContent=g?'Going ✓':'Mark as going';
     bt.onclick=()=>{S.going=g?S.going.filter(x=>x!==e.id):S.going.concat(e.id);save();render();pushGoing(e.id,!g)};
-    el.appendChild(bt);A.appendChild(el);
+    el.appendChild(bt);
+    if(calendarAdmin&&e.eventId){
+      const actions=document.createElement('div');actions.className='admin-actions';
+      const edit=document.createElement('a');edit.className='btn';edit.href='/submit/?edit='+encodeURIComponent(e.eventId);edit.textContent='Edit';edit.setAttribute('aria-label','Edit '+e.t);
+      const remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+e.t);
+      remove.onclick=()=>window.dispatchEvent(new CustomEvent('calendar-unpublish',{detail:{eventId:e.eventId,title:e.t,weekday:e.weekday,button:remove}}));
+      actions.append(edit,remove);el.appendChild(actions);
+    }
+    A.appendChild(el);
   });
 }
 const fmtDay=k=>new Date(k+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
@@ -340,6 +342,12 @@ window.addCalendarEvents=events=>{
     if(e.type&&!TYPES.includes(e.type))TYPES.push(e.type);
     (e.dances||[]).forEach(d=>{if(!DANCES.includes(d))DANCES.push(d)});
   });
+  render();
+};
+window.setCalendarAdmin=value=>{calendarAdmin=value===true;renderAgenda()};
+window.removeCalendarEvent=id=>{
+  D.weekly=(D.weekly||[]).filter(event=>event.eventId!==id);
+  D.events=(D.events||[]).filter(event=>event.eventId!==id);
   render();
 };
 </script>

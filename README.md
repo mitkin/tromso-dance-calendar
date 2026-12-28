@@ -25,11 +25,16 @@ Approved submissions are stored in Neon Postgres.
 Use the menu to sign in or submit an event. The submission form is shown only after
 sign-in. Existing email/password accounts can also submit. The menu shows Review
 submissions only to the configured administrator.
+Administrators can review pending submissions and manage all published Neon
+events at `/review/`. They can also edit or remove a Neon event from its calendar
+entry. Edits and removals affect the entire repeating series. Removing an event
+unpublishes it and retains its record with status `rejected`; it cannot be
+restored through the current interface.
 
 Existing weekly and one-off entries remain in `data.js`; this version does not
 migrate them to Neon. Organizer and dance lists are also configured there.
-New submissions are stored separately and require approval. Approving or rejecting
-a submission is permanent in the review UI; editing events is not yet supported.
+New submissions are stored separately and require approval. Events in `data.js`
+cannot be edited or removed through the administrator interface.
 
 ## Show how many are going (optional)
 Counts are anonymous: one vote per browser, stored in a free [Supabase](https://supabase.com) project.

@@ -6,7 +6,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         calendar: resolve('index.html'),
-        submit: resolve('submit/index.html')
+        submit: resolve('submit/index.html'),
+        review: resolve('review/index.html')
       }
     }
   }

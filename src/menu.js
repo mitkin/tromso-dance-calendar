@@ -3,7 +3,7 @@ import { authenticatedRequest } from './auth.js';
 
 const $ = id => document.getElementById(id);
 
-export function createAccountMenu({ onLogin, onReview, onSignedOut, onAdmin }) {
+export function createAccountMenu({ onLogin, onReview, onSignedOut, onPermissions }) {
   let auth;
   let sessionVersion = 0;
   let permissionVersion = 0;
@@ -20,12 +20,13 @@ export function createAccountMenu({ onLogin, onReview, onSignedOut, onAdmin }) {
       $('openReview').hidden = isAdmin !== true;
       $('retryPermissions').hidden = true;
       $('menuStatus').textContent = '';
-      if (isAdmin === true) onAdmin?.();
+      onPermissions?.({ isAdmin: isAdmin === true });
     } catch (error) {
       if (version !== sessionVersion || check !== permissionVersion) return;
       $('openReview').hidden = true;
       $('retryPermissions').hidden = false;
       $('menuStatus').textContent = 'Unable to check administrator access: ' + error.message;
+      onPermissions?.({ error });
     }
   }
 
@@ -69,5 +70,5 @@ export function createAccountMenu({ onLogin, onReview, onSignedOut, onAdmin }) {
     }
   });
 
-  return { setSession };
+  return { setSession, checkPermissions };
 }

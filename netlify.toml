@@ -9,3 +9,8 @@
   from = "/submit"
   to = "/submit/index.html"
   status = 200
+
+[[redirects]]
+  from = "/review"
+  to = "/review/index.html"
+  status = 200

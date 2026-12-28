@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9f0f4">
+  <title>Review submissions | Tromsø social dance calendar</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Tromsø social dance calendar home">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Tromsø <span class="brand-secondary">dance calendar</span></span>
+      </a>
+      <div class="header-actions">
+        <a class="back-link" href="/">← Back to calendar</a>
+        <nav aria-label="Account navigation">
+          <details class="nav-menu" id="navMenu">
+            <summary aria-label="Open account menu"><span class="menu-icon" aria-hidden="true">☰</span> Menu</summary>
+            <div class="menu-items">
+              <button id="openLogin" type="button">Sign in</button>
+              <a href="/submit/">Submit an event</a>
+              <button id="openReview" type="button" hidden>Review submissions</button>
+              <button id="signOut" type="button" hidden>Sign out</button>
+              <p id="menuStatus" class="menu-status" role="status"></p>
+              <button id="retryPermissions" type="button" hidden>Retry admin access check</button>
+            </div>
+          </details>
+        </nav>
+      </div>
+    </div>
+  </header>
+  <main class="page">
+    <div class="page-heading">
+      <p class="eyebrow">COMMUNITY CALENDAR</p>
+      <h1>Review submissions</h1>
+      <p>Help keep the calendar accurate and welcoming for everyone.</p>
+    </div>
+    <div class="layout">
+      <div class="content">
+        <section id="authCard" class="card auth-card" aria-labelledby="authTitle">
+          <div class="icon-circle" aria-hidden="true">✓</div>
+          <p class="eyebrow">ADMINISTRATOR ACCESS</p>
+          <h2 id="authTitle" tabindex="-1">Checking access</h2>
+          <p id="authMessage" role="status">Checking your sign-in…</p>
+          <div id="signInOptions" hidden>
+            <button id="googleSignIn" class="button google-button" type="button" disabled>
+              <span class="google-mark" aria-hidden="true">G</span> Continue with Google
+            </button>
+            <details class="email-login">
+              <summary>Sign in with email</summary>
+              <form id="loginForm" class="fields">
+                <label>Email<input name="email" type="email" autocomplete="username" required></label>
+                <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+                <button class="button" type="submit">Sign in</button>
+              </form>
+            </details>
+          </div>
+          <button id="retryAuth" class="text-button" type="button" hidden>Try again</button>
+          <button id="retryAccess" class="text-button" type="button" hidden>Retry access check</button>
+        </section>
+        <section id="reviewCard" class="card form-card" aria-labelledby="reviewTitle" hidden>
+          <div class="form-header">
+            <div>
+              <p class="eyebrow">MODERATION QUEUE</p>
+              <h2 id="reviewTitle" tabindex="-1">Pending submissions</h2>
+              <p>Review the details before making a decision.</p>
+            </div>
+            <button id="refreshReviews" class="text-button" type="button">Refresh</button>
+          </div>
+          <p id="reviewStatus" class="status" role="status" aria-live="polite"></p>
+          <div id="reviews"></div>
+        </section>
+        <section id="publishedCard" class="card form-card" aria-labelledby="publishedTitle" hidden>
+          <div class="form-header">
+            <div>
+              <p class="eyebrow">CALENDAR MANAGEMENT</p>
+              <h2 id="publishedTitle">Published events</h2>
+              <p>Edit or remove Neon events, including past events. Changes to a repeating event affect its entire series.</p>
+            </div>
+            <button id="refreshPublished" class="text-button" type="button">Refresh</button>
+          </div>
+          <p id="publishedStatus" class="status" role="status" aria-live="polite"></p>
+          <div id="publishedEvents"></div>
+        </section>
+      </div>
+      <aside class="guide" aria-labelledby="guideTitle">
+        <p class="eyebrow">MODERATION</p>
+        <h2 id="guideTitle">Before you decide</h2>
+        <ol>
+          <li><span>1</span><div><strong>Check the details</strong><p>Make sure the event information is clear and accurate.</p></div></li>
+          <li><span>2</span><div><strong>Approve to publish</strong><p>Approved events appear on the public calendar.</p></div></li>
+          <li><span>3</span><div><strong>Reject if needed</strong><p>Rejected events won’t appear on the calendar.</p></div></li>
+        </ol>
+        <p class="guide-note">Removed events are retained but cannot be restored through this interface.</p>
+      </aside>
+    </div>
+  </main>
+  <script src="/data.js"></script>
+  <script type="module" src="/src/review.js"></script>
+</body>
+</html>
