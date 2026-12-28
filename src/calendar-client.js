@@ -5,7 +5,9 @@ const form = $('eventForm');
 const status = $('submitStatus');
 const reviewStatus = $('reviewStatus');
 const reviewBox = $('reviews');
+const sessionStatus = $('sessionStatus');
 let auth;
+let signedIn = false;
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
@@ -50,21 +52,22 @@ form.addEventListener('submit', async e => {
   button.disabled = true;
   status.textContent = 'Submitting…';
   try {
-    const result = await api('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) });
+    const result = await authenticatedRequest('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) });
     form.reset();
     setRecurrence();
     status.textContent = result.message;
   } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
+  finally { button.disabled = !signedIn; }
 });
 
-async function reviewRequest(path, options = {}) {
+async function authenticatedRequest(path, options = {}) {
+  if (!auth) throw new Error('Sign-in is unavailable.');
   const { data, error } = await auth.token();
   if (error || !data?.token) throw new Error('Please sign in again.');
   return api(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + data.token } });
 }
 async function loadReviews() {
-  const items = await reviewRequest('/api/review');
+  const items = await authenticatedRequest('/api/review');
   reviewBox.replaceChildren();
   reviewStatus.textContent = items.length ? 'Pending submissions:' : 'No pending submissions.';
   for (const item of items) {
@@ -80,7 +83,7 @@ async function loadReviews() {
       button.onclick = async () => {
         button.disabled = true;
         try {
-          await reviewRequest('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, status: result }) });
+          await authenticatedRequest('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, status: result }) });
           await loadReviews();
           if (result === 'approved') window.addCalendarEvents([{ ...item.event, eventId: item.id }]);
         } catch (error) { reviewStatus.textContent = error.message; button.disabled = false; }
@@ -93,11 +96,28 @@ async function loadReviews() {
 async function refreshSession() {
   const { data, error } = await auth.getSession();
   if (error) throw new Error(error.message);
-  const signedIn = !!data?.session;
+  signedIn = !!data?.session;
   $('loginForm').hidden = signedIn;
   $('signOut').hidden = !signedIn;
-  if (signedIn) await loadReviews();
+  $('socialSignIn').hidden = signedIn;
+  form.querySelector('button[type=submit]').disabled = !signedIn;
+  sessionStatus.textContent = signedIn ? 'Signed in. You can submit an event.' : 'Sign in to submit an event.';
+  if (signedIn && $('adminReview').open) await loadReviews();
 }
+$('socialSignIn').addEventListener('click', async e => {
+  const provider = e.target.dataset.provider;
+  if (!provider || !auth) return;
+  try {
+    sessionStatus.textContent = 'Opening sign-in…';
+    const result = await auth.signIn.social({ provider, callbackURL: window.location.origin + window.location.pathname + '#submit-event' });
+    if (result.error) throw new Error(result.error.message);
+  } catch (error) { sessionStatus.textContent = error.message; }
+});
+$('adminReview').addEventListener('toggle', async e => {
+  if (!e.target.open || !signedIn) return;
+  try { await loadReviews(); }
+  catch (error) { reviewStatus.textContent = error.message; }
+});
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   try {
@@ -128,6 +148,8 @@ $('signOut').addEventListener('click', async () => {
     const result = await auth.signOut();
     if (result.error) throw new Error(result.error.message);
     reviewBox.replaceChildren();
+    signedIn = false;
+    form.querySelector('button[type=submit]').disabled = true;
     reviewStatus.textContent = 'Signed out.';
     await refreshSession();
   } catch (error) { reviewStatus.textContent = error.message; }
@@ -137,5 +159,6 @@ api('/api/events').then(events => window.addCalendarEvents(events)).catch(error 
 });
 api('/api/config').then(async config => {
   auth = createAuthClient(config.authUrl);
+  $('socialSignIn').querySelectorAll('button').forEach(button => { button.disabled = false; });
   await refreshSession();
-}).catch(error => { reviewStatus.textContent = error.message; });
+}).catch(error => { sessionStatus.textContent = 'Sign-in unavailable: ' + error.message; reviewStatus.textContent = error.message; });

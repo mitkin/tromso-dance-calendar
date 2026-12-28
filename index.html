@@ -114,9 +114,15 @@ textarea{min-height:90px;resize:vertical}
     <h3>All upcoming socials</h3>
     <div id="upcoming"></div>
   </section>
-  <section class="panel" style="grid-column:1/-1">
+  <section class="panel" id="submit-event" style="grid-column:1/-1">
     <h3>Submit an event</h3>
-    <p class="notice">Submissions appear on the calendar after review.</p>
+    <p class="notice">Sign in to submit an event. Submissions appear on the calendar after review.</p>
+    <div id="socialSignIn">
+      <button class="btn" type="button" data-provider="google" disabled>Sign in with Google</button>
+      <button class="btn" type="button" data-provider="microsoft" disabled>Sign in with Microsoft</button>
+    </div>
+    <p id="sessionStatus" role="status">Loading sign-in…</p>
+    <button id="signOut" class="btn" type="button" hidden>Sign out</button>
     <form id="eventForm">
       <div class="form-grid">
         <label>Title<input name="title" maxlength="160" required></label>
@@ -136,19 +142,18 @@ textarea{min-height:90px;resize:vertical}
         <fieldset class="full"><legend>Dance styles</legend><div id="eventDances"></div></fieldset>
         <label class="full">Description<textarea name="desc" maxlength="4000"></textarea></label>
       </div>
-      <button class="btn primary" type="submit">Submit for review</button>
+      <button class="btn primary" type="submit" disabled>Submit for review</button>
       <p id="submitStatus" role="status"></p>
     </form>
   </section>
   <section class="panel" style="grid-column:1/-1">
-    <details>
+    <details id="adminReview">
       <summary>Administrator review</summary>
       <form id="loginForm" class="form-grid">
         <label>Email<input name="email" type="email" autocomplete="username" required></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
         <div><button class="btn" type="submit">Sign in</button> <button class="btn" id="createAccount" type="button">Create account</button></div>
       </form>
-      <button id="signOut" class="btn" hidden>Sign out</button>
       <p id="reviewStatus" role="status"></p>
       <div id="reviews"></div>
     </details>

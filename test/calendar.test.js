@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import handler, { validateEvent } from '../netlify/functions/calendar.js';
 
 const oneOff = { club: 'club', title: 'Dance', type: 'Event', recurring: false, date: '2027-02-26', dances: ['Salsa'] };
@@ -20,15 +23,44 @@ test('rejects invalid dates, recurrence, URLs and oversized fields', () => {
   assert.throws(() => validateEvent({ ...oneOff, title: 'x'.repeat(161) }), /title/);
 });
 
-test('rejects unauthenticated moderation and malformed submissions', async () => {
+test('requires a valid authenticated token for submissions and an administrator for review', async t => {
+  const { publicKey, privateKey } = await generateKeyPair('EdDSA');
+  const publicJwk = { ...await exportJWK(publicKey), kid: 'test-key', alg: 'EdDSA', use: 'sig' };
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ keys: [publicJwk] }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
   process.env.DATABASE_URL = 'postgresql://test:test@localhost/test';
-  process.env.NEON_AUTH_BASE_URL = 'https://auth.example.com/auth';
-  process.env.NEON_AUTH_JWKS_URL = 'https://auth.example.com/jwks';
+  process.env.NEON_AUTH_BASE_URL = origin + '/auth';
+  process.env.NEON_AUTH_JWKS_URL = origin + '/jwks';
   process.env.CALENDAR_ADMIN_USER_ID = 'admin';
-  const review = await handler(new Request('https://example.com/api/review'));
-  assert.equal(review.status, 401);
-  const submission = await handler(new Request('https://example.com/api/submissions', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...oneOff, date: '2027-02-30' })
+  const token = (sub, role = 'authenticated', issuer = origin, expiration = '5m') => new SignJWT({ role })
+    .setProtectedHeader({ alg: 'EdDSA', kid: 'test-key' })
+    .setSubject(sub).setIssuer(issuer).setIssuedAt().setExpirationTime(expiration).sign(privateKey);
+  const submission = async bearer => handler(new Request('https://example.com/api/submissions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(bearer ? { authorization: 'Bearer ' + bearer } : {}) },
+    body: JSON.stringify({ ...oneOff, date: '2027-02-30' })
   }));
-  assert.equal(submission.status, 400);
+  const review = async bearer => handler(new Request('https://example.com/api/review', {
+    headers: bearer ? { authorization: 'Bearer ' + bearer } : {}
+  }));
+  assert.equal((await submission()).status, 401);
+  assert.equal((await submission('invalid')).status, 401);
+  assert.equal((await submission(await token('visitor', 'anonymous'))).status, 401);
+  assert.equal((await submission(await token('visitor', 'authenticated', 'https://wrong.example'))).status, 401);
+  assert.equal((await submission(await token('visitor', 'authenticated', origin, '-1m'))).status, 401);
+  assert.equal((await submission(await token('visitor'))).status, 400);
+  assert.equal((await review()).status, 401);
+  assert.equal((await review(await token('visitor'))).status, 401);
+  const adminReview = await handler(new Request('https://example.com/api/review', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + await token('admin'), 'content-type': 'application/json' },
+    body: JSON.stringify({ id: '1', status: 'invalid' })
+  }));
+  assert.equal(adminReview.status, 400);
 });

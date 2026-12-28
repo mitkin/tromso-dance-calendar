@@ -57,16 +57,24 @@ export function validateEvent(input) {
   return event;
 }
 
-async function admin(request) {
-  if (!process.env.NEON_AUTH_BASE_URL || !process.env.NEON_AUTH_JWKS_URL || !process.env.CALENDAR_ADMIN_USER_ID) throw new Error('Admin authentication is not configured.');
+let jwksUrl;
+let jwks;
+async function authenticatedUser(request) {
+  if (!process.env.NEON_AUTH_BASE_URL || !process.env.NEON_AUTH_JWKS_URL) throw new Error('Authentication is not configured.');
   const authorization = request.headers.get('authorization') || '';
-  if (!authorization.startsWith('Bearer ')) return false;
-  const jwks = createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL));
+  if (!authorization.startsWith('Bearer ')) return null;
+  if (jwksUrl !== process.env.NEON_AUTH_JWKS_URL) {
+    jwksUrl = process.env.NEON_AUTH_JWKS_URL;
+    jwks = createRemoteJWKSet(new URL(jwksUrl));
+  }
   try {
-    const { payload } = await jwtVerify(authorization.slice(7), jwks, { issuer: new URL(process.env.NEON_AUTH_BASE_URL).origin });
-    return payload.sub === process.env.CALENDAR_ADMIN_USER_ID;
+    const { payload } = await jwtVerify(authorization.slice(7), jwks, {
+      issuer: new URL(process.env.NEON_AUTH_BASE_URL).origin,
+      requiredClaims: ['sub', 'iat', 'exp']
+    });
+    return payload.role === 'authenticated' && typeof payload.sub === 'string' && payload.sub ? payload.sub : null;
   } catch (e) {
-    if (e.code?.startsWith('ERR_JWT') || e.code?.startsWith('ERR_JWS') || e.code === 'ERR_JOSE_ALG_NOT_ALLOWED') return false;
+    if (e.code?.startsWith('ERR_JWT') || e.code?.startsWith('ERR_JWS') || e.code === 'ERR_JOSE_ALG_NOT_ALLOWED' || e.code === 'ERR_JWKS_NO_MATCHING_KEY') return null;
     throw e;
   }
 }
@@ -85,6 +93,7 @@ export default async function handler(request) {
       return json(rows.map(row => ({ ...row.event, eventId: row.id })));
     }
     if (path === '/api/submissions' && request.method === 'POST') {
+      if (!await authenticatedUser(request)) return error('Sign in to submit an event.', 401);
       if (!(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return error('Expected JSON.', 415);
       const raw = await request.text();
       if (raw.length > 12000) return error('Submission too large.', 413);
@@ -94,7 +103,8 @@ export default async function handler(request) {
       return json({ message: 'Submitted for review.' }, 201);
     }
     if (path === '/api/review' && ['GET', 'POST'].includes(request.method)) {
-      if (!await admin(request)) return error('Not authorized.', 401);
+      if (!process.env.CALENDAR_ADMIN_USER_ID) throw new Error('Admin authentication is not configured.');
+      if (await authenticatedUser(request) !== process.env.CALENDAR_ADMIN_USER_ID) return error('Not authorized.', 401);
       if (request.method === 'GET') {
         const rows = await sql`SELECT id::text, event, created_at FROM calendar_submissions WHERE status = 'pending' ORDER BY id LIMIT 100`;
         return json(rows);

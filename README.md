@@ -1,13 +1,16 @@
 # Tromsø social dance calendar
 
 A calendar combining socials from several dance organizers. Visitors can filter events,
-mark themselves as going, and submit one-off or repeating events for review.
+mark themselves as going, and sign in to submit one-off or repeating events for review.
 Approved submissions are stored in Neon Postgres.
 
 ## Setup on Netlify
 
 1. Enable Neon Auth and add your Netlify site URL as a trusted origin.
    Follow Neon's [production checklist](https://neon.com/docs/auth/production-checklist).
+   Configure Google and Microsoft OAuth for the branch using
+   [Neon's OAuth guide](https://neon.com/docs/auth/guides/setup-oauth); production
+   requires your own provider credentials. Facebook is not supported by Neon Auth.
 2. Apply `schema.sql` to the Neon database. Test schema changes on a separate
    Neon branch before applying them to production.
 3. Configure `DATABASE_URL`, `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL`
@@ -16,8 +19,11 @@ Approved submissions are stored in Neon Postgres.
 4. Deploy the site to Netlify. Create an account using the administrator form.
    Find its user ID in Neon Auth and set `CALENDAR_ADMIN_USER_ID` to that exact ID
    in Netlify, then redeploy. Only that user can review submissions.
-5. Add rate limiting or other abuse prevention for the public submission endpoint
+5. Add rate limiting or other abuse prevention for the submission endpoint
    before publishing the form. Submissions are not automatically moderated or deleted.
+
+Visitors sign in with Google or Microsoft before submitting. Existing email/password
+accounts can also submit. Only the configured administrator can review events.
 
 Existing weekly and one-off entries remain in `data.js`; this version does not
 migrate them to Neon. Organizer and dance lists are also configured there.
