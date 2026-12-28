@@ -16,14 +16,15 @@ Approved submissions are stored in Neon Postgres.
 3. Configure `DATABASE_URL`, `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL`
    as Netlify environment variables available to functions. Keep the database
    URL secret; never commit it. The Neon CLI writes these values to `.env.local`.
-4. Deploy the site to Netlify. Create an account using the administrator form.
+4. Deploy the site to Netlify. Create an account using the menu's email sign-in form.
    Find its user ID in Neon Auth and set `CALENDAR_ADMIN_USER_ID` to that exact ID
    in Netlify, then redeploy. Only that user can review submissions.
 5. Add rate limiting or other abuse prevention for the submission endpoint
    before publishing the form. Submissions are not automatically moderated or deleted.
 
-Visitors sign in with Google before submitting. Existing email/password
-accounts can also submit. Only the configured administrator can review events.
+Use the menu to sign in or submit an event. The submission form is shown only after
+sign-in. Existing email/password accounts can also submit. The menu shows Review
+submissions only to the configured administrator.
 
 Existing weekly and one-off entries remain in `data.js`; this version does not
 migrate them to Neon. Organizer and dance lists are also configured there.

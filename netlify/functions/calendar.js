@@ -86,6 +86,12 @@ export default async function handler(request) {
       if (!process.env.NEON_AUTH_BASE_URL) throw new Error('Authentication is not configured.');
       return json({ authUrl: process.env.NEON_AUTH_BASE_URL });
     }
+    if (path === '/api/permissions' && request.method === 'GET') {
+      if (!process.env.CALENDAR_ADMIN_USER_ID) throw new Error('Admin authentication is not configured.');
+      const user = await authenticatedUser(request);
+      if (!user) return error('Sign in to check permissions.', 401);
+      return json({ isAdmin: user === process.env.CALENDAR_ADMIN_USER_ID });
+    }
     if (!process.env.DATABASE_URL) throw new Error('Database is not configured.');
     const sql = neon(process.env.DATABASE_URL);
     if (path === '/api/events' && request.method === 'GET') {
@@ -121,4 +127,4 @@ export default async function handler(request) {
   }
 }
 
-export const config = { path: ['/api/config', '/api/events', '/api/submissions', '/api/review'] };
+export const config = { path: ['/api/config', '/api/permissions', '/api/events', '/api/submissions', '/api/review'] };

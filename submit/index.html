@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9f0f4">
+  <title>Submit an event | Tromsø social dance calendar</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Tromsø social dance calendar home">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Tromsø <span class="brand-secondary">dance calendar</span></span>
+      </a>
+      <div class="header-actions">
+        <a class="back-link" href="/">← Back to calendar</a>
+        <nav aria-label="Account navigation">
+          <details class="nav-menu" id="navMenu">
+            <summary aria-label="Open account menu"><span class="menu-icon" aria-hidden="true">☰</span> Menu</summary>
+            <div class="menu-items">
+              <button id="openLogin" type="button">Sign in</button>
+              <a href="/submit/">Submit an event</a>
+              <button id="openReview" type="button" hidden>Review submissions</button>
+              <button id="signOut" type="button" hidden>Sign out</button>
+              <p id="menuStatus" class="menu-status" role="status"></p>
+              <button id="retryPermissions" type="button" hidden>Retry admin access check</button>
+            </div>
+          </details>
+        </nav>
+      </div>
+    </div>
+  </header>
+  <main class="page">
+    <div class="page-heading">
+      <p class="eyebrow">COMMUNITY CALENDAR</p>
+      <h1>Share a dance event</h1>
+      <p>Help more people discover what’s happening on the dance floor in Tromsø.</p>
+    </div>
+    <div class="layout">
+      <div class="content">
+        <section id="authCard" class="card auth-card" aria-labelledby="authTitle">
+          <div class="icon-circle" aria-hidden="true">↗</div>
+          <p class="eyebrow">GET STARTED</p>
+          <h2 id="authTitle" tabindex="-1">Sign in to submit</h2>
+          <p>Sign in with Google to share your event with the community.</p>
+          <button id="googleSignIn" class="button google-button" type="button" disabled>
+            <span class="google-mark" aria-hidden="true">G</span> Continue with Google
+          </button>
+          <p id="authStatus" class="status" role="status">Checking your sign-in…</p>
+          <button id="retryAuth" class="text-button" type="button" hidden>Try again</button>
+          <p class="fine-print">Already signed in as an administrator? Your existing session works here too.</p>
+        </section>
+
+        <section id="formCard" class="card form-card" aria-labelledby="formTitle" hidden>
+          <div class="form-header">
+            <div>
+              <p class="eyebrow">EVENT SUBMISSION</p>
+              <h2 id="formTitle">Tell us about your event</h2>
+              <p>Fields marked <span aria-hidden="true">*</span> are required.</p>
+            </div>
+          </div>
+          <form id="eventForm">
+            <fieldset class="form-section">
+              <legend><span class="section-number">01</span> The essentials</legend>
+              <p class="section-help">Start with the details people will see first.</p>
+              <div class="fields">
+                <label class="full">Event title <span aria-hidden="true">*</span>
+                  <input name="title" maxlength="160" placeholder="e.g. Friday salsa social" required>
+                </label>
+                <label>Organizer <span aria-hidden="true">*</span>
+                  <select name="club" id="eventClub" required></select>
+                </label>
+                <label>Event type <span aria-hidden="true">*</span>
+                  <select name="type"><option>Social</option><option>Event</option></select>
+                </label>
+                <div class="full">
+                  <span class="field-label" id="danceLabel">Dance styles <span class="optional">Optional</span></span>
+                  <p class="field-help" id="danceHelp">Choose all that apply.</p>
+                  <div id="eventDances" class="dance-options" role="group" aria-labelledby="danceLabel" aria-describedby="danceHelp"></div>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="form-section">
+              <legend><span class="section-number">02</span> Date and time</legend>
+              <p class="section-help">Let dancers know when to join you.</p>
+              <div class="fields">
+                <label class="full">Schedule <span aria-hidden="true">*</span>
+                  <select name="recurring" id="recurring"><option value="false">One-time event</option><option value="true">Repeating event</option></select>
+                </label>
+                <label class="one-off">Start date <span aria-hidden="true">*</span><input name="date" type="date" required></label>
+                <label class="one-off">End date <span class="optional">Optional</span><input name="endDate" type="date"></label>
+                <label class="weekly" hidden>Weekday <span aria-hidden="true">*</span><select name="weekday"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+                <label class="weekly" hidden>Frequency <span aria-hidden="true">*</span><select name="every"><option value="1">Every week</option><option value="2">Every two weeks</option></select></label>
+                <label class="weekly" hidden>First date <span class="optional" id="fromHint">Optional</span><input name="from" type="date" aria-describedby="fromHelp"><span class="field-help" id="fromHelp">Must match the selected weekday.</span></label>
+                <label class="weekly" hidden>Until date <span class="optional">Optional</span><input name="until" type="date"></label>
+                <label>Start time <span class="optional">Optional</span><input name="start" type="time"></label>
+                <label>End time <span class="optional">Optional</span><input name="end" type="time"></label>
+              </div>
+            </fieldset>
+
+            <fieldset class="form-section">
+              <legend><span class="section-number">03</span> More details</legend>
+              <p class="section-help">A little extra context helps people plan.</p>
+              <div class="fields">
+                <label class="full">Venue <span class="optional">Optional</span><input name="venue" maxlength="250" placeholder="Venue name and address"></label>
+                <label class="full">Event link <span class="optional">Optional</span><input name="url" type="url" maxlength="1000" placeholder="https://"></label>
+                <label class="full">Description <span class="optional">Optional</span>
+                  <textarea name="desc" maxlength="4000" rows="5" placeholder="What should people know before they come?"></textarea>
+                </label>
+              </div>
+            </fieldset>
+            <div class="form-actions">
+              <div><strong>Ready to share?</strong><p>We’ll review your submission before it appears on the calendar.</p></div>
+              <button class="button primary" type="submit">Submit for review →</button>
+            </div>
+            <p id="submitStatus" class="status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+      </div>
+      <aside class="guide" aria-labelledby="guideTitle">
+        <p class="eyebrow">HOW IT WORKS</p>
+        <h2 id="guideTitle">Made for our community</h2>
+        <ol>
+          <li><span>1</span><div><strong>Sign in</strong><p>Use your Google account to get started.</p></div></li>
+          <li><span>2</span><div><strong>Share the details</strong><p>Tell us when, where, and what you’re dancing.</p></div></li>
+          <li><span>3</span><div><strong>We’ll take a look</strong><p>Approved events appear on the public calendar.</p></div></li>
+        </ol>
+        <p class="guide-note">Submitting an event doesn’t publish it immediately.</p>
+      </aside>
+    </div>
+  </main>
+  <script src="/data.js"></script>
+  <script type="module" src="/src/submit.js"></script>
+</body>
+</html>

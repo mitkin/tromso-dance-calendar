@@ -4,3 +4,8 @@
 
 [functions]
   directory = "netlify/functions"
+
+[[redirects]]
+  from = "/submit"
+  to = "/submit/index.html"
+  status = 200

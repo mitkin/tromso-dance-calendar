@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import handler, { validateEvent } from '../netlify/functions/calendar.js';
+import { authenticatedRequest, AuthenticationError } from '../src/auth.js';
 
 const oneOff = { club: 'club', title: 'Dance', type: 'Event', recurring: false, date: '2027-02-26', dances: ['Salsa'] };
 
@@ -21,6 +22,17 @@ test('rejects invalid dates, recurrence, URLs and oversized fields', () => {
   assert.throws(() => validateEvent({ ...oneOff, recurring: true, weekday: 4, every: 2, from: '2027-02-26' }), /weekday/);
   assert.throws(() => validateEvent({ ...oneOff, url: 'javascript:alert(1)' }), /url/);
   assert.throws(() => validateEvent({ ...oneOff, title: 'x'.repeat(161) }), /title/);
+});
+
+test('authenticated requests attach a token and surface expired sessions', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ message: 'ok' }));
+  const auth = { token: async () => ({ data: { token: 'test-token' } }) };
+  await authenticatedRequest(auth, '/api/submissions', { method: 'POST' });
+  assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, 'Bearer test-token');
+
+  await assert.rejects(authenticatedRequest({ token: async () => ({ data: null }) }, '/api/submissions'), AuthenticationError);
+  fetch.mock.mockImplementation(async () => Response.json({ error: 'Session expired' }, { status: 401 }));
+  await assert.rejects(authenticatedRequest(auth, '/api/submissions'), AuthenticationError);
 });
 
 test('requires a valid authenticated token for submissions and an administrator for review', async t => {
@@ -49,6 +61,18 @@ test('requires a valid authenticated token for submissions and an administrator 
   const review = async bearer => handler(new Request('https://example.com/api/review', {
     headers: bearer ? { authorization: 'Bearer ' + bearer } : {}
   }));
+  const permissions = async bearer => handler(new Request('https://example.com/api/permissions', {
+    headers: bearer ? { authorization: 'Bearer ' + bearer } : {}
+  }));
+  assert.equal((await permissions()).status, 401);
+  assert.equal((await permissions('invalid')).status, 401);
+  assert.equal((await permissions(await token('admin', 'anonymous'))).status, 401);
+  assert.equal((await permissions(await token('admin', 'authenticated', origin, '-1m'))).status, 401);
+  const databaseUrl = process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  assert.deepEqual(await (await permissions(await token('visitor'))).json(), { isAdmin: false });
+  assert.deepEqual(await (await permissions(await token('admin'))).json(), { isAdmin: true });
+  process.env.DATABASE_URL = databaseUrl;
   assert.equal((await submission()).status, 401);
   assert.equal((await submission('invalid')).status, 401);
   assert.equal((await submission(await token('visitor', 'anonymous'))).status, 401);

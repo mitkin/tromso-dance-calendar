@@ -1,73 +1,42 @@
-import { createAuthClient } from '@neon/auth';
+import { api, authenticatedRequest, createCalendarAuth } from './auth.js';
+import { createAccountMenu } from './menu.js';
 
 const $ = id => document.getElementById(id);
-const form = $('eventForm');
-const status = $('submitStatus');
 const reviewStatus = $('reviewStatus');
 const reviewBox = $('reviews');
-const sessionStatus = $('sessionStatus');
+const menuStatus = $('menuStatus');
 let auth;
 let signedIn = false;
-
-async function api(path, options = {}) {
-  const response = await fetch(path, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Request failed.');
-  return data;
-}
-
-for (const club of window.CALENDAR.clubs) {
-  const option = document.createElement('option');
-  option.value = club.id;
-  option.textContent = club.name;
-  $('eventClub').append(option);
-}
-for (const dance of window.CALENDAR.dances) {
-  const label = document.createElement('label');
-  const checkbox = document.createElement('input');
-  checkbox.type = 'checkbox';
-  checkbox.name = 'dances';
-  checkbox.value = dance;
-  label.append(checkbox, document.createTextNode(' ' + dance + ' '));
-  $('eventDances').append(label);
-}
-function setRecurrence() {
-  const recurring = $('recurring').value === 'true';
-  document.querySelectorAll('.weekly').forEach(el => { el.hidden = !recurring; });
-  document.querySelectorAll('.one-off').forEach(el => { el.hidden = recurring; });
-  form.elements.date.required = !recurring;
-  form.elements.from.required = recurring && form.elements.every.value === '2';
-}
-$('recurring').addEventListener('change', setRecurrence);
-form.elements.every.addEventListener('change', setRecurrence);
-form.addEventListener('submit', async e => {
-  e.preventDefault();
-  const data = new FormData(form);
-  const event = Object.fromEntries(data);
-  event.dances = data.getAll('dances');
-  event.recurring = event.recurring === 'true';
-  event.weekday = Number(event.weekday);
-  event.every = Number(event.every);
-  const button = form.querySelector('button[type=submit]');
-  button.disabled = true;
-  status.textContent = 'Submitting…';
-  try {
-    const result = await authenticatedRequest('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) });
-    form.reset();
-    setRecurrence();
-    status.textContent = result.message;
-  } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = !signedIn; }
+const menu = createAccountMenu({
+  onLogin() {
+    $('loginPanel').hidden = false;
+    $('loginTitle').focus();
+  },
+  onReview: openReview,
+  onSignedOut() {
+    signedIn = false;
+    $('adminReview').hidden = true;
+    reviewBox.replaceChildren();
+    $('loginStatus').textContent = '';
+  },
+  onAdmin() {
+    if (window.location.hash === '#review') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      openReview();
+    }
+  }
+});
+$('closeLogin').addEventListener('click', () => {
+  $('loginPanel').hidden = true;
+  $('navMenu').querySelector('summary').focus();
+});
+$('closeReview').addEventListener('click', () => {
+  $('adminReview').hidden = true;
+  $('navMenu').querySelector('summary').focus();
 });
 
-async function authenticatedRequest(path, options = {}) {
-  if (!auth) throw new Error('Sign-in is unavailable.');
-  const { data, error } = await auth.token();
-  if (error || !data?.token) throw new Error('Please sign in again.');
-  return api(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + data.token } });
-}
 async function loadReviews() {
-  const items = await authenticatedRequest('/api/review');
+  const items = await authenticatedRequest(auth, '/api/review');
   reviewBox.replaceChildren();
   reviewStatus.textContent = items.length ? 'Pending submissions:' : 'No pending submissions.';
   for (const item of items) {
@@ -83,7 +52,7 @@ async function loadReviews() {
       button.onclick = async () => {
         button.disabled = true;
         try {
-          await authenticatedRequest('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, status: result }) });
+          await authenticatedRequest(auth, '/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, status: result }) });
           await loadReviews();
           if (result === 'approved') window.addCalendarEvents([{ ...item.event, eventId: item.id }]);
         } catch (error) { reviewStatus.textContent = error.message; button.disabled = false; }
@@ -97,26 +66,33 @@ async function refreshSession() {
   const { data, error } = await auth.getSession();
   if (error) throw new Error(error.message);
   signedIn = !!data?.session;
-  $('loginForm').hidden = signedIn;
-  $('signOut').hidden = !signedIn;
-  $('socialSignIn').hidden = signedIn;
-  form.querySelector('button[type=submit]').disabled = !signedIn;
-  sessionStatus.textContent = signedIn ? 'Signed in. You can submit an event.' : 'Sign in to submit an event.';
-  if (signedIn && $('adminReview').open) await loadReviews();
+  $('adminReview').hidden = true;
+  reviewBox.replaceChildren();
+  if (signedIn) $('loginPanel').hidden = true;
+  await menu.setSession(auth, signedIn);
 }
-$('socialSignIn').addEventListener('click', async e => {
-  const provider = e.target.dataset.provider;
-  if (!provider || !auth) return;
-  try {
-    sessionStatus.textContent = 'Opening sign-in…';
-    const result = await auth.signIn.social({ provider, callbackURL: window.location.origin + window.location.pathname + '#submit-event' });
-    if (result.error) throw new Error(result.error.message);
-  } catch (error) { sessionStatus.textContent = error.message; }
-});
-$('adminReview').addEventListener('toggle', async e => {
-  if (!e.target.open || !signedIn) return;
+
+async function openReview() {
+  $('adminReview').hidden = false;
+  $('reviewTitle').focus();
+  reviewStatus.textContent = 'Loading submissions…';
   try { await loadReviews(); }
   catch (error) { reviewStatus.textContent = error.message; }
+}
+$('googleSignIn').addEventListener('click', async e => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  $('loginStatus').textContent = 'Opening Google sign-in…';
+  try {
+    const result = await auth.signIn.social({ provider: 'google', callbackURL: window.location.origin + '/' });
+    if (result.error) throw new Error(result.error.message);
+    await refreshSession();
+    if (!signedIn) $('loginStatus').textContent = 'Sign in to continue.';
+  } catch (error) {
+    $('loginStatus').textContent = 'Sign-in failed: ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -127,7 +103,7 @@ $('loginForm').addEventListener('submit', async e => {
     if (result.error) throw new Error(result.error.message);
     e.target.reset();
     await refreshSession();
-  } catch (error) { reviewStatus.textContent = error.message; }
+  } catch (error) { $('loginStatus').textContent = error.message; }
 });
 $('createAccount').addEventListener('click', async () => {
   const login = $('loginForm');
@@ -139,26 +115,22 @@ $('createAccount').addEventListener('click', async () => {
     const result = await auth.signUp.email({ email, password: data.get('password'), name: email });
     if (result.error) throw new Error(result.error.message);
     login.reset();
-    reviewStatus.textContent = 'Account created. An administrator must grant review access before it can moderate.';
+    $('loginStatus').textContent = 'Account created. An administrator must grant review access before it can moderate.';
     await refreshSession();
-  } catch (error) { reviewStatus.textContent = error.message; }
-});
-$('signOut').addEventListener('click', async () => {
-  try {
-    const result = await auth.signOut();
-    if (result.error) throw new Error(result.error.message);
-    reviewBox.replaceChildren();
-    signedIn = false;
-    form.querySelector('button[type=submit]').disabled = true;
-    reviewStatus.textContent = 'Signed out.';
-    await refreshSession();
-  } catch (error) { reviewStatus.textContent = error.message; }
+  } catch (error) { $('loginStatus').textContent = error.message; }
 });
 api('/api/events').then(events => window.addCalendarEvents(events)).catch(error => {
-  status.textContent = 'Unable to load online events: ' + error.message;
+  $('calendarStatus').textContent = 'Unable to load online events: ' + error.message;
 });
-api('/api/config').then(async config => {
-  auth = createAuthClient(config.authUrl);
-  $('socialSignIn').querySelectorAll('button').forEach(button => { button.disabled = false; });
-  await refreshSession();
-}).catch(error => { sessionStatus.textContent = 'Sign-in unavailable: ' + error.message; reviewStatus.textContent = error.message; });
+createCalendarAuth().then(async client => {
+  auth = client;
+  $('googleSignIn').disabled = false;
+  try {
+    await refreshSession();
+  } catch (error) {
+    menuStatus.textContent = 'Could not check your session: ' + error.message;
+  }
+}).catch(error => {
+  menuStatus.textContent = 'Sign-in unavailable: ' + error.message;
+  $('loginStatus').textContent = menuStatus.textContent;
+});

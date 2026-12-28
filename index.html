@@ -16,6 +16,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .app{max-width:1200px;margin:0 auto;padding:16px;display:grid;grid-template-columns:260px 1fr;gap:16px}
 @media(max-width:860px){.app{grid-template-columns:1fr}}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.topbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}
+.topbar-brand{color:var(--ink);font-weight:800;text-decoration:none}
+.account-panel{grid-column:1/-1}
+.account-panel h2{font-size:20px}
+.account-panel .panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.account-panel details{margin-top:16px}
 h1{font-size:26px;margin-bottom:6px}
 .sub{color:var(--muted);margin:0 0 16px}
 .row1{display:flex;gap:6px;margin-bottom:4px;position:relative}
@@ -75,14 +81,45 @@ h1{font-size:26px;margin-bottom:6px}
 .form-grid label{display:grid;gap:4px;font-weight:600}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
 textarea{min-height:90px;resize:vertical}
-.full{grid-column:1/-1}
-.notice{color:var(--muted)}
 .review-item{border-top:1px solid var(--line);padding:12px 0}
 .review-item pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 </style>
 </head>
 <body>
 <div class="app">
+  <header class="panel topbar">
+    <a class="topbar-brand" href="/">Tromsø dance calendar</a>
+    <nav aria-label="Account navigation">
+      <details class="nav-menu" id="navMenu">
+        <summary aria-label="Open account menu"><span class="menu-icon" aria-hidden="true">☰</span> Menu</summary>
+        <div class="menu-items">
+          <button id="openLogin" type="button">Sign in</button>
+          <a href="/submit/">Submit an event</a>
+          <button id="openReview" type="button" hidden>Review submissions</button>
+          <button id="signOut" type="button" hidden>Sign out</button>
+          <p id="menuStatus" class="muted menu-status" role="status"></p>
+          <button id="retryPermissions" type="button" hidden>Retry admin access check</button>
+        </div>
+      </details>
+    </nav>
+  </header>
+  <section id="loginPanel" class="panel account-panel" aria-labelledby="loginTitle" hidden>
+    <div class="panel-heading">
+      <h2 id="loginTitle" tabindex="-1">Sign in</h2>
+      <button id="closeLogin" class="btn" type="button">Close</button>
+    </div>
+    <p>Sign in to submit an event or manage your account.</p>
+    <button id="googleSignIn" class="btn primary" type="button" disabled>Continue with Google</button>
+    <details>
+      <summary>Sign in with email</summary>
+      <form id="loginForm" class="form-grid">
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <div><button class="btn" type="submit">Sign in</button> <button class="btn" id="createAccount" type="button">Create account</button></div>
+      </form>
+    </details>
+    <p id="loginStatus" role="status"></p>
+  </section>
   <aside class="panel">
     <h1 id="h1">Tromsø social dance calendar</h1>
     <p class="sub">All socials in one place. Mark what you’re going to.</p>
@@ -114,49 +151,15 @@ textarea{min-height:90px;resize:vertical}
     <h3>All upcoming socials</h3>
     <div id="upcoming"></div>
   </section>
-  <section class="panel" id="submit-event" style="grid-column:1/-1">
-    <h3>Submit an event</h3>
-    <p class="notice">Sign in to submit an event. Submissions appear on the calendar after review.</p>
-    <div id="socialSignIn">
-      <button class="btn" type="button" data-provider="google" disabled>Sign in with Google</button>
+  <section id="adminReview" class="panel account-panel" aria-labelledby="reviewTitle" hidden>
+    <div class="panel-heading">
+      <h2 id="reviewTitle" tabindex="-1">Review submissions</h2>
+      <button id="closeReview" class="btn" type="button">Close</button>
     </div>
-    <p id="sessionStatus" role="status">Loading sign-in…</p>
-    <button id="signOut" class="btn" type="button" hidden>Sign out</button>
-    <form id="eventForm">
-      <div class="form-grid">
-        <label>Title<input name="title" maxlength="160" required></label>
-        <label>Organizer<select name="club" id="eventClub" required></select></label>
-        <label>Type<select name="type"><option>Social</option><option>Event</option></select></label>
-        <label>Repeats<select name="recurring" id="recurring"><option value="false">One-off</option><option value="true">Weekly</option></select></label>
-        <label class="one-off">Date<input name="date" type="date" required></label>
-        <label class="one-off">End date (optional)<input name="endDate" type="date"></label>
-        <label class="weekly" hidden>Weekday<select name="weekday"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
-        <label class="weekly" hidden>Frequency<select name="every"><option value="1">Every week</option><option value="2">Every two weeks</option></select></label>
-        <label class="weekly" hidden>From date<input name="from" type="date"></label>
-        <label class="weekly" hidden>Until date<input name="until" type="date"></label>
-        <label>Start time<input name="start" type="time"></label>
-        <label>End time<input name="end" type="time"></label>
-        <label>Venue<input name="venue" maxlength="250"></label>
-        <label>Event URL<input name="url" type="url" maxlength="1000"></label>
-        <fieldset class="full"><legend>Dance styles</legend><div id="eventDances"></div></fieldset>
-        <label class="full">Description<textarea name="desc" maxlength="4000"></textarea></label>
-      </div>
-      <button class="btn primary" type="submit" disabled>Submit for review</button>
-      <p id="submitStatus" role="status"></p>
-    </form>
+    <p id="reviewStatus" role="status"></p>
+    <div id="reviews"></div>
   </section>
-  <section class="panel" style="grid-column:1/-1">
-    <details id="adminReview">
-      <summary>Administrator review</summary>
-      <form id="loginForm" class="form-grid">
-        <label>Email<input name="email" type="email" autocomplete="username" required></label>
-        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-        <div><button class="btn" type="submit">Sign in</button> <button class="btn" id="createAccount" type="button">Create account</button></div>
-      </form>
-      <p id="reviewStatus" role="status"></p>
-      <div id="reviews"></div>
-    </details>
-  </section>
+  <p id="calendarStatus" class="muted" role="status" style="grid-column:1/-1"></p>
   <footer class="foot" style="grid-column:1/-1">
     <a id="coffee" class="btn coffee" hidden target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
     <small class="muted" id="coffeeNote" hidden>Helps cover the domain and the time spent keeping this up to date.</small>
