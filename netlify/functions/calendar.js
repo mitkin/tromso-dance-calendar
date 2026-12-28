@@ -1,0 +1,114 @@
+import { neon } from '@neondatabase/serverless';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+const error = (message, status) => json({ error: message }, status);
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function validateEvent(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid event.');
+  const text = (name, max, required = false) => {
+    const value = input[name] ?? '';
+    if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new Error(`Invalid ${name}.`);
+    return value.trim();
+  };
+  const date = (name, required = false) => {
+    const value = text(name, 10, required);
+    if (value && (!datePattern.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) throw new Error(`Invalid ${name}.`);
+    return value;
+  };
+  const time = name => {
+    const value = text(name, 5);
+    if (value && !timePattern.test(value)) throw new Error(`Invalid ${name}.`);
+    return value;
+  };
+  const event = {
+    club: text('club', 80, true),
+    title: text('title', 160, true),
+    type: text('type', 30, true),
+    venue: text('venue', 250),
+    desc: text('desc', 4000),
+    url: text('url', 1000),
+    start: time('start'),
+    end: time('end'),
+    dances: input.dances
+  };
+  if (!['Social', 'Event'].includes(event.type)) throw new Error('Invalid type.');
+  if (!Array.isArray(event.dances) || event.dances.length > 20 || event.dances.some(d => typeof d !== 'string' || !d.trim() || d.length > 60)) throw new Error('Invalid dances.');
+  if (event.url) {
+    try { if (!['http:', 'https:'].includes(new URL(event.url).protocol)) throw new Error(); }
+    catch { throw new Error('Invalid url.'); }
+  }
+  if (input.recurring === true) {
+    if (!Number.isInteger(input.weekday) || input.weekday < 0 || input.weekday > 6) throw new Error('Invalid weekday.');
+    if (![1, 2].includes(input.every)) throw new Error('Invalid frequency.');
+    event.weekday = input.weekday;
+    event.every = input.every;
+    event.from = date('from', input.every === 2);
+    event.until = date('until');
+    if (event.from && new Date(event.from + 'T00:00:00Z').getUTCDay() !== event.weekday) throw new Error('Start date must match the weekday.');
+    if (event.until && event.from && event.until < event.from) throw new Error('End date must not precede start date.');
+  } else if (input.recurring === false) {
+    event.date = date('date', true);
+    event.endDate = date('endDate');
+    if (event.endDate && event.endDate < event.date) throw new Error('End date must not precede start date.');
+  } else throw new Error('Invalid recurrence.');
+  return event;
+}
+
+async function admin(request) {
+  if (!process.env.NEON_AUTH_BASE_URL || !process.env.NEON_AUTH_JWKS_URL || !process.env.CALENDAR_ADMIN_USER_ID) throw new Error('Admin authentication is not configured.');
+  const authorization = request.headers.get('authorization') || '';
+  if (!authorization.startsWith('Bearer ')) return false;
+  const jwks = createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL));
+  try {
+    const { payload } = await jwtVerify(authorization.slice(7), jwks, { issuer: new URL(process.env.NEON_AUTH_BASE_URL).origin });
+    return payload.sub === process.env.CALENDAR_ADMIN_USER_ID;
+  } catch (e) {
+    if (e.code?.startsWith('ERR_JWT') || e.code?.startsWith('ERR_JWS') || e.code === 'ERR_JOSE_ALG_NOT_ALLOWED') return false;
+    throw e;
+  }
+}
+
+export default async function handler(request) {
+  const path = new URL(request.url).pathname;
+  try {
+    if (path === '/api/config' && request.method === 'GET') {
+      if (!process.env.NEON_AUTH_BASE_URL) throw new Error('Authentication is not configured.');
+      return json({ authUrl: process.env.NEON_AUTH_BASE_URL });
+    }
+    if (!process.env.DATABASE_URL) throw new Error('Database is not configured.');
+    const sql = neon(process.env.DATABASE_URL);
+    if (path === '/api/events' && request.method === 'GET') {
+      const rows = await sql`SELECT id::text, event FROM calendar_submissions WHERE status = 'approved' ORDER BY id`;
+      return json(rows.map(row => ({ ...row.event, eventId: row.id })));
+    }
+    if (path === '/api/submissions' && request.method === 'POST') {
+      if (!(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return error('Expected JSON.', 415);
+      const raw = await request.text();
+      if (raw.length > 12000) return error('Submission too large.', 413);
+      let event;
+      try { event = validateEvent(JSON.parse(raw)); } catch (e) { return error(e instanceof SyntaxError ? 'Invalid JSON.' : e.message, 400); }
+      await sql`INSERT INTO calendar_submissions (event) VALUES (${JSON.stringify(event)}::jsonb)`;
+      return json({ message: 'Submitted for review.' }, 201);
+    }
+    if (path === '/api/review' && ['GET', 'POST'].includes(request.method)) {
+      if (!await admin(request)) return error('Not authorized.', 401);
+      if (request.method === 'GET') {
+        const rows = await sql`SELECT id::text, event, created_at FROM calendar_submissions WHERE status = 'pending' ORDER BY id LIMIT 100`;
+        return json(rows);
+      }
+      const body = await request.json();
+      if (!/^[1-9]\d{0,17}$/.test(body.id) || !['approved', 'rejected'].includes(body.status)) return error('Invalid review.', 400);
+      const rows = await sql`UPDATE calendar_submissions SET status = ${body.status} WHERE id = ${body.id}::bigint AND status = 'pending' RETURNING id`;
+      return rows.length ? json({ message: 'Review saved.' }) : error('Submission not found or already reviewed.', 404);
+    }
+    return error('Not found.', 404);
+  } catch (e) {
+    console.error('Calendar API error:', e);
+    return error('The calendar service is unavailable. Please try again later.', 503);
+  }
+}
+
+export const config = { path: ['/api/config', '/api/events', '/api/submissions', '/api/review'] };

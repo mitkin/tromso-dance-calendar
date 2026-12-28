@@ -1,12 +1,28 @@
 # Tromsø social dance calendar
 
-A static, read-only calendar that combines the socials of several dance organizers.
-Visitors can hide organizers and mark socials as "going".
-They cannot add or change entries. **Only people who can push to this repository can.**
+A calendar combining socials from several dance organizers. Visitors can filter events,
+mark themselves as going, and submit one-off or repeating events for review.
+Approved submissions are stored in Neon Postgres.
 
-## Add or change entries
-Edit `data.js` (clubs, weekly socials, one-off events), commit and push.
-GitLab Pages republishes within a minute or two.
+## Setup on Netlify
+
+1. Enable Neon Auth and add your Netlify site URL as a trusted origin.
+   Follow Neon's [production checklist](https://neon.com/docs/auth/production-checklist).
+2. Apply `schema.sql` to the Neon database. Test schema changes on a separate
+   Neon branch before applying them to production.
+3. Configure `DATABASE_URL`, `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL`
+   as Netlify environment variables available to functions. Keep the database
+   URL secret; never commit it. The Neon CLI writes these values to `.env.local`.
+4. Deploy the site to Netlify. Create an account using the administrator form.
+   Find its user ID in Neon Auth and set `CALENDAR_ADMIN_USER_ID` to that exact ID
+   in Netlify, then redeploy. Only that user can review submissions.
+5. Add rate limiting or other abuse prevention for the public submission endpoint
+   before publishing the form. Submissions are not automatically moderated or deleted.
+
+Existing weekly and one-off entries remain in `data.js`; this version does not
+migrate them to Neon. Organizer and dance lists are also configured there.
+New submissions are stored separately and require approval. Approving or rejecting
+a submission is permanent in the review UI; editing events is not yet supported.
 
 ## Show how many are going (optional)
 Counts are anonymous: one vote per browser, stored in a free [Supabase](https://supabase.com) project.
@@ -31,11 +47,8 @@ Counts are anonymous: one vote per browser, stored in a free [Supabase](https://
 
 Votes are not verified, so counts can be inflated by someone determined; treat them as a guide.
 
-## Publish on GitLab Pages
-1. Create a project on GitLab and push these four files to the default branch.
-2. Check the pipeline (Build > Pipelines) turns green.
-3. Your address is under Deploy > Pages.
-4. To keep editing to yourself, only give people Reporter or lower access on the project.
-
 ## Test locally
-Open `index.html` in a browser. No build step.
+
+Run `npm install`, `npm test` and `npm run build`. Use Netlify's local development
+server (`npx netlify dev`) for the API functions, with the environment variables above in `.env.local`.
+Opening `index.html` directly does not run the API or bundled sign-in code.

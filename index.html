@@ -8,6 +8,7 @@
 :root{--bg:#e9f0f4;--surface:#fff;--ink:#11263a;--muted:#546a7c;--line:#cfdbe3;--accent:#0b7a6b;--on-accent:#fff;--bad:#c4262e;--bad-bg:#fde8e9}
 @media (prefers-color-scheme:dark){:root{--bg:#0c1824;--surface:#132536;--ink:#e8f3f7;--muted:#9bb2c1;--line:#25405a;--accent:#4fd1b5;--on-accent:#0c1824;--bad:#ff8d93;--bad-bg:#3d1d2a}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1,h2,h3{margin:0;letter-spacing:-.01em;line-height:1.15}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -70,6 +71,14 @@ h1{font-size:26px;margin-bottom:6px}
 .up .what b{font-size:15px}
 .up .going-tag{font-size:12px;font-weight:700;color:var(--accent)}
 @media(max-width:640px){.up{grid-template-columns:1fr}}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
+.form-grid label{display:grid;gap:4px;font-weight:600}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+textarea{min-height:90px;resize:vertical}
+.full{grid-column:1/-1}
+.notice{color:var(--muted)}
+.review-item{border-top:1px solid var(--line);padding:12px 0}
+.review-item pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 </style>
 </head>
 <body>
@@ -105,6 +114,45 @@ h1{font-size:26px;margin-bottom:6px}
     <h3>All upcoming socials</h3>
     <div id="upcoming"></div>
   </section>
+  <section class="panel" style="grid-column:1/-1">
+    <h3>Submit an event</h3>
+    <p class="notice">Submissions appear on the calendar after review.</p>
+    <form id="eventForm">
+      <div class="form-grid">
+        <label>Title<input name="title" maxlength="160" required></label>
+        <label>Organizer<select name="club" id="eventClub" required></select></label>
+        <label>Type<select name="type"><option>Social</option><option>Event</option></select></label>
+        <label>Repeats<select name="recurring" id="recurring"><option value="false">One-off</option><option value="true">Weekly</option></select></label>
+        <label class="one-off">Date<input name="date" type="date" required></label>
+        <label class="one-off">End date (optional)<input name="endDate" type="date"></label>
+        <label class="weekly" hidden>Weekday<select name="weekday"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+        <label class="weekly" hidden>Frequency<select name="every"><option value="1">Every week</option><option value="2">Every two weeks</option></select></label>
+        <label class="weekly" hidden>From date<input name="from" type="date"></label>
+        <label class="weekly" hidden>Until date<input name="until" type="date"></label>
+        <label>Start time<input name="start" type="time"></label>
+        <label>End time<input name="end" type="time"></label>
+        <label>Venue<input name="venue" maxlength="250"></label>
+        <label>Event URL<input name="url" type="url" maxlength="1000"></label>
+        <fieldset class="full"><legend>Dance styles</legend><div id="eventDances"></div></fieldset>
+        <label class="full">Description<textarea name="desc" maxlength="4000"></textarea></label>
+      </div>
+      <button class="btn primary" type="submit">Submit for review</button>
+      <p id="submitStatus" role="status"></p>
+    </form>
+  </section>
+  <section class="panel" style="grid-column:1/-1">
+    <details>
+      <summary>Administrator review</summary>
+      <form id="loginForm" class="form-grid">
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <div><button class="btn" type="submit">Sign in</button> <button class="btn" id="createAccount" type="button">Create account</button></div>
+      </form>
+      <button id="signOut" class="btn" hidden>Sign out</button>
+      <p id="reviewStatus" role="status"></p>
+      <div id="reviews"></div>
+    </details>
+  </section>
   <footer class="foot" style="grid-column:1/-1">
     <a id="coffee" class="btn coffee" hidden target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
     <small class="muted" id="coffeeNote" hidden>Helps cover the domain and the time spent keeping this up to date.</small>
@@ -117,7 +165,7 @@ const CLUBS=D.clubs||[];
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const mins=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+const mins=t=>{if(!t)return 0;const[a,b]=t.split(':').map(Number);return a*60+b};
 const safeUrl=u=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:''}catch(e){return ''}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const club=id=>CLUBS.find(c=>c.id===id)||{id,name:id,color:'#888'};
@@ -155,7 +203,7 @@ if(coffeeUrl){$('coffee').href=coffeeUrl;$('coffee').hidden=false;$('coffeeNote'
 const mk=(o,k)=>{
   const first=o.date||k,last=o.endDate||first,multi=last>first;
   const s=!multi||k===first?o.start:'00:00',e=!multi||k===last?o.end:'24:00';
-  return{id:o.club+'|'+o.title+'|'+first,club:o.club,t:o.title,d:k,s:multi&&k===first&&!o.start?'00:00':s,e:multi&&k===last&&!o.end?'24:00':e,v:o.venue,x:o.desc,u:o.url,nt:!o.start,type:o.type||'Social',dances:o.dances||[],first,last,multi};
+  return{id:o.eventId?'neon|'+o.eventId+(o.weekday===undefined?'':'|'+k):o.club+'|'+o.title+'|'+first,club:o.club,t:o.title,d:k,s:multi&&k===first&&!o.start?'00:00':s,e:multi&&k===last&&!o.end?'24:00':e,v:o.venue,x:o.desc,u:o.url,nt:!o.start,type:o.type||'Social',dances:o.dances||[],first,last,multi};
 };
 function eventsOn(k){
   if(k<key(OLDEST_VISIBLE))return [];
@@ -278,6 +326,16 @@ $('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);ren
 $('today').onclick=()=>{view=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);sel=key(TODAY);render()};
 render();
 loadCounts();
+window.addCalendarEvents=events=>{
+  events.forEach(e=>{
+    if(e.eventId&&[...(D.weekly||[]),...(D.events||[])].some(item=>item.eventId===e.eventId))return;
+    if(Number.isInteger(e.weekday))(D.weekly||(D.weekly=[])).push(e);else (D.events||(D.events=[])).push(e);
+    if(e.type&&!TYPES.includes(e.type))TYPES.push(e.type);
+    (e.dances||[]).forEach(d=>{if(!DANCES.includes(d))DANCES.push(d)});
+  });
+  render();
+};
 </script>
+<script type="module" src="/src/calendar-client.js"></script>
 </body>
 </html>
