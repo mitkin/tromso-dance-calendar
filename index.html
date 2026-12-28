@@ -239,7 +239,9 @@ function renderTypes(){
 }
 function renderClubs(){
   const box=$('clubs');box.innerHTML='';
-  CLUBS.forEach(c=>{
+  const extra=[...new Set([...(D.weekly||[]),...(D.events||[])].map(event=>event.club))]
+    .filter(id=>id&&!CLUBS.some(c=>c.id===id)).map(club);
+  CLUBS.concat(extra).forEach(c=>{
     const row=document.createElement('div');row.className='row1';
     const b=document.createElement('button');b.className='club';b.style.setProperty('--c',c.color);
     b.setAttribute('aria-pressed',S.on.includes(c.id));
@@ -328,6 +330,11 @@ function renderUpcoming(){
   if(!any)box.innerHTML='<p class="empty">No upcoming socials. Turn on more organizers.</p>';
 }
 function render(){renderClubs();renderTypes();renderCal();renderAgenda();renderUpcoming()}
+function pruneOrganizerFilters(){
+  const known=new Set([...CLUBS.map(c=>c.id),...(D.weekly||[]).map(e=>e.club),...(D.events||[]).map(e=>e.club)]);
+  const selected=S.on.filter(id=>known.has(id));
+  if(selected.length!==S.on.length){S.on=selected;save()}
+}
 
 $('dows').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<div class="dow">'+x+'</div>').join('');
 $('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);renderCal()};
@@ -342,12 +349,14 @@ window.addCalendarEvents=events=>{
     if(e.type&&!TYPES.includes(e.type))TYPES.push(e.type);
     (e.dances||[]).forEach(d=>{if(!DANCES.includes(d))DANCES.push(d)});
   });
+  pruneOrganizerFilters();
   render();
 };
 window.setCalendarAdmin=value=>{calendarAdmin=value===true;renderAgenda()};
 window.removeCalendarEvent=id=>{
   D.weekly=(D.weekly||[]).filter(event=>event.eventId!==id);
   D.events=(D.events||[]).filter(event=>event.eventId!==id);
+  pruneOrganizerFilters();
   render();
 };
 </script>

@@ -70,16 +70,32 @@
                 <label class="full">Event title <span aria-hidden="true">*</span>
                   <input name="title" maxlength="160" placeholder="e.g. Friday salsa social" required>
                 </label>
-                <label>Organizer <span aria-hidden="true">*</span>
-                  <select name="club" id="eventClub" required></select>
-                </label>
                 <label>Event type <span aria-hidden="true">*</span>
                   <select name="type"><option>Social</option><option>Event</option></select>
                 </label>
                 <div class="full">
+                  <span class="field-label" id="organizerLabel">Organizer <span aria-hidden="true">*</span></span>
+                  <p class="field-help" id="organizerHelp">Choose an existing organizer or add a new one.</p>
+                  <div id="eventOrganizers" class="choice-options" role="radiogroup" aria-labelledby="organizerLabel" aria-describedby="organizerHelp" aria-required="true"></div>
+                  <p id="eventOptionsStatus" class="field-help" role="status"></p>
+                  <button id="retryEventOptions" class="text-button" type="button" hidden>Retry loading choices</button>
+                  <label for="newOrganizer">Add an organizer</label>
+                  <div class="add-choice">
+                    <input id="newOrganizer" maxlength="80" placeholder="Organizer name" aria-describedby="newOrganizerStatus">
+                    <button id="addOrganizer" class="button" type="button">Add organizer</button>
+                  </div>
+                  <p id="newOrganizerStatus" class="field-help" role="status"></p>
+                </div>
+                <div class="full">
                   <span class="field-label" id="danceLabel">Dance styles <span class="optional">Optional</span></span>
-                  <p class="field-help" id="danceHelp">Choose all that apply.</p>
-                  <div id="eventDances" class="dance-options" role="group" aria-labelledby="danceLabel" aria-describedby="danceHelp"></div>
+                  <p class="field-help" id="danceHelp">Choose existing styles or add a new one. Select up to 20.</p>
+                  <div id="eventDances" class="choice-options" role="group" aria-labelledby="danceLabel" aria-describedby="danceHelp"></div>
+                  <label for="newDanceStyle">Add a dance style</label>
+                  <div class="add-choice">
+                    <input id="newDanceStyle" maxlength="60" placeholder="e.g. Tango" aria-describedby="newDanceStatus">
+                    <button id="addDanceStyle" class="button" type="button">Add style</button>
+                  </div>
+                  <p id="newDanceStatus" class="field-help" role="status"></p>
                 </div>
               </div>
             </fieldset>

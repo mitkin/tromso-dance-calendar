@@ -7,8 +7,26 @@ import { neonConfig } from '@neondatabase/serverless';
 import handler, { validateEvent } from '../netlify/functions/calendar.js';
 import { authenticatedRequest, AuthenticationError } from '../src/auth.js';
 import { reviewDetails } from '../src/review-details.js';
+import { danceStylesFromEvents, organizersFromEvents } from '../src/event-options.js';
 
 const oneOff = { club: 'club', title: 'Dance', type: 'Event', recurring: false, date: '2027-02-26', dances: ['Salsa'] };
+
+test('derives distinct dance styles from event data', () => {
+  assert.deepEqual(danceStylesFromEvents([
+    { dances: ['Zouk', 'Salsa'] }, { dances: ['Salsa', 'Tango'] }, {}, { dances: [] }
+  ]), ['Salsa', 'Tango', 'Zouk']);
+  assert.deepEqual(danceStylesFromEvents([]), []);
+});
+
+test('derives organizers from events and resolves known club names', () => {
+  const clubs = [{ id: 'existing', name: 'Existing club' }, { id: 'unused', name: 'Unused club' }];
+  const events = [{ club: 'existing' }, { club: 'New organizer' }, { club: 'existing' }, {}];
+  assert.deepEqual(organizersFromEvents(events, clubs), [
+    { id: 'existing', name: 'Existing club' },
+    { id: 'New organizer', name: 'New organizer' }
+  ]);
+  assert.deepEqual(organizersFromEvents([], clubs), []);
+});
 
 test('validates one-off and recurring events', () => {
   assert.equal(validateEvent(oneOff).date, '2027-02-26');

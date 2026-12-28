@@ -1,6 +1,7 @@
 import './submit.css';
 import { api, authenticatedRequest, AuthenticationError, createCalendarAuth } from './auth.js';
 import { createAccountMenu } from './menu.js';
+import { danceStylesFromEvents, organizersFromEvents } from './event-options.js';
 
 const $ = id => document.getElementById(id);
 const form = $('eventForm');
@@ -14,6 +15,10 @@ let signedIn = false;
 let authorized = false;
 let editReady = false;
 let generation = 0;
+let publishedEvents = [];
+let eventsRequest;
+const customDances = new Set();
+const customOrganizers = new Set();
 const menu = createAccountMenu({
   onLogin() { $('authTitle').focus(); },
   onReview() { window.location.href = '/review/'; },
@@ -48,22 +53,137 @@ const menu = createAccountMenu({
   }
 });
 
-function addDance(dance) {
+function addDance(dance, checked = false) {
   const label = document.createElement('label');
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
   checkbox.name = 'dances';
   checkbox.value = dance;
+  checkbox.checked = checked;
   label.append(checkbox, document.createTextNode(dance));
   $('eventDances').append(label);
 }
-for (const club of window.CALENDAR.clubs) {
-  const option = document.createElement('option');
-  option.value = club.id;
-  option.textContent = club.name;
-  $('eventClub').append(option);
+function addOrganizer({ id, name }, checked = false) {
+  const label = document.createElement('label');
+  const radio = document.createElement('input');
+  radio.type = 'radio';
+  radio.name = 'club';
+  radio.value = id;
+  radio.checked = checked;
+  label.append(radio, document.createTextNode(name));
+  $('eventOrganizers').append(label);
 }
-for (const dance of window.CALENDAR.dances) addDance(dance);
+
+function renderOrganizerOptions() {
+  const selected = $('eventOrganizers').querySelector('input:checked')?.value;
+  const focused = document.activeElement?.name === 'club' ? document.activeElement.value : null;
+  const events = [...window.CALENDAR.weekly, ...window.CALENDAR.events, ...publishedEvents,
+    ...[...customOrganizers, ...(selected ? [selected] : [])].map(club => ({ club }))];
+  const organizers = organizersFromEvents(events, window.CALENDAR.clubs);
+  $('eventOrganizers').replaceChildren();
+  organizers.forEach((organizer, index) => addOrganizer(organizer, selected ? organizer.id === selected : index === 0));
+  if (focused !== null) [...$('eventOrganizers').querySelectorAll('input')].find(input => input.value === focused)?.focus();
+  return organizers.length;
+}
+function renderDanceOptions() {
+  const selected = new Set([...$('eventDances').querySelectorAll('input:checked')].map(input => input.value));
+  const focused = document.activeElement?.name === 'dances' ? document.activeElement.value : null;
+  const events = [...window.CALENDAR.weekly, ...window.CALENDAR.events, ...publishedEvents, { dances: [...customDances, ...selected] }];
+  const styles = danceStylesFromEvents(events);
+  $('eventDances').replaceChildren();
+  for (const style of styles) addDance(style, selected.has(style));
+  if (focused !== null) [...$('eventDances').querySelectorAll('input')].find(input => input.value === focused)?.focus();
+  return styles.length;
+}
+
+function fetchPublishedEvents(refresh = false) {
+  if (refresh || !eventsRequest) {
+    eventsRequest = api('/api/events').catch(error => {
+      eventsRequest = undefined;
+      throw error;
+    });
+  }
+  return eventsRequest;
+}
+
+function showPublishedEvents(events) {
+  publishedEvents = events;
+  const organizers = renderOrganizerOptions();
+  const styles = renderDanceOptions();
+  $('eventOptionsStatus').textContent = !organizers && !styles ? 'No existing organizers or dance styles. Add your own below.'
+    : !organizers ? 'No existing organizers. Add one below.'
+    : !styles ? 'No existing dance styles. Add one below.' : '';
+  $('retryEventOptions').hidden = true;
+}
+
+async function loadEventOptions() {
+  $('retryEventOptions').hidden = true;
+  $('eventOptionsStatus').textContent = 'Loading organizers and styles from published events…';
+  try {
+    showPublishedEvents(await fetchPublishedEvents());
+  } catch (error) {
+    $('eventOptionsStatus').textContent = 'Unable to load online choices: ' + error.message + '. Showing choices from local events, if any.';
+    $('retryEventOptions').hidden = false;
+  }
+}
+
+function addCustomOrganizer() {
+  const field = $('newOrganizer');
+  const value = field.value.trim();
+  if (!value) {
+    $('newOrganizerStatus').textContent = 'Enter an organizer name.';
+    return false;
+  }
+  if (value.length > 80) {
+    $('newOrganizerStatus').textContent = 'Organizer names must be 80 characters or fewer.';
+    return false;
+  }
+  const key = value.toLocaleLowerCase();
+  const inputs = [...$('eventOrganizers').querySelectorAll('input')];
+  let existing = inputs.find(input => input.value.toLocaleLowerCase() === key || input.parentElement.textContent.toLocaleLowerCase() === key);
+  if (!existing) {
+    const configured = window.CALENDAR.clubs.find(club => club.id.toLocaleLowerCase() === key || club.name.toLocaleLowerCase() === key);
+    const id = configured?.id || value;
+    customOrganizers.add(id);
+    renderOrganizerOptions();
+    existing = [...$('eventOrganizers').querySelectorAll('input')].find(input => input.value === id);
+  }
+  existing.checked = true;
+  field.value = '';
+  $('newOrganizerStatus').textContent = `${existing.parentElement.textContent} selected.`;
+  return true;
+}
+
+function addCustomDance() {
+  const field = $('newDanceStyle');
+  const value = field.value.trim();
+  if (!value) {
+    $('newDanceStatus').textContent = 'Enter a dance style.';
+    return false;
+  }
+  if (value.length > 60) {
+    $('newDanceStatus').textContent = 'Dance styles must be 60 characters or fewer.';
+    return false;
+  }
+  const inputs = [...$('eventDances').querySelectorAll('input')];
+  const existing = inputs.find(input => input.value.toLocaleLowerCase() === value.toLocaleLowerCase());
+  if (!existing?.checked && inputs.filter(input => input.checked).length >= 20) {
+    $('newDanceStatus').textContent = 'Select up to 20 dance styles.';
+    return false;
+  }
+  if (existing) existing.checked = true;
+  else {
+    customDances.add(value);
+    addDance(value, true);
+  }
+  field.value = '';
+  $('newDanceStatus').textContent = `${existing ? existing.value : value} selected.`;
+  return true;
+}
+
+renderOrganizerOptions();
+renderDanceOptions();
+loadEventOptions();
 
 if (editing) {
   document.title = 'Edit event | Tromsø social dance calendar';
@@ -81,32 +201,32 @@ if (editing) {
 }
 
 function populateEvent(event) {
-  if (![...$('eventClub').options].some(option => option.value === event.club)) {
-    const option = document.createElement('option');
-    option.value = event.club;
-    option.textContent = event.club;
-    $('eventClub').append(option);
+  if (![...$('eventOrganizers').querySelectorAll('input')].some(input => input.value === event.club)) {
+    customOrganizers.add(event.club);
+    renderOrganizerOptions();
   }
   for (const dance of event.dances || []) {
     if (![...$('eventDances').querySelectorAll('input')].some(input => input.value === dance)) addDance(dance);
   }
   form.reset();
-  for (const name of ['title', 'club', 'type', 'date', 'endDate', 'weekday', 'every', 'from', 'until', 'start', 'end', 'venue', 'url', 'desc']) {
+  for (const name of ['title', 'type', 'date', 'endDate', 'weekday', 'every', 'from', 'until', 'start', 'end', 'venue', 'url', 'desc']) {
     if (event[name] !== undefined && event[name] !== null) form.elements[name].value = event[name];
   }
+  for (const input of $('eventOrganizers').querySelectorAll('input')) input.checked = input.value === event.club;
   form.elements.recurring.value = String(Number.isInteger(event.weekday));
   for (const input of $('eventDances').querySelectorAll('input')) input.checked = (event.dances || []).includes(input.value);
   setRecurrence();
 }
 
-async function loadEvent() {
+async function loadEvent(refresh = false) {
   const current = ++generation;
   $('authTitle').textContent = 'Loading event';
   authStatus.textContent = 'Loading event details…';
   $('retryEvent').hidden = true;
   try {
-    const events = await api('/api/events');
+    const events = await fetchPublishedEvents(refresh);
     if (current !== generation || !signedIn || !authorized) return;
+    showPublishedEvents(events);
     const event = events.find(item => item.eventId === editId);
     if (!event) throw new Error('Published event not found. It may have been removed.');
     populateEvent(event);
@@ -174,13 +294,35 @@ async function initializeAuth() {
 }
 
 $('retryAuth').addEventListener('click', initializeAuth);
+$('retryEventOptions').addEventListener('click', loadEventOptions);
+$('addOrganizer').addEventListener('click', addCustomOrganizer);
+$('newOrganizer').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addCustomOrganizer();
+  }
+});
+$('eventOrganizers').addEventListener('change', () => { $('newOrganizerStatus').textContent = ''; });
+$('addDanceStyle').addEventListener('click', addCustomDance);
+$('newDanceStyle').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addCustomDance();
+  }
+});
+$('eventDances').addEventListener('change', e => {
+  if (e.target.checked && $('eventDances').querySelectorAll('input:checked').length > 20) {
+    e.target.checked = false;
+    $('newDanceStatus').textContent = 'Select up to 20 dance styles.';
+  } else $('newDanceStatus').textContent = '';
+});
 $('retryAccess').addEventListener('click', () => {
   $('retryAccess').hidden = true;
   $('authTitle').textContent = 'Checking access';
   authStatus.textContent = 'Checking administrator access…';
   menu.checkPermissions();
 });
-$('retryEvent').addEventListener('click', loadEvent);
+$('retryEvent').addEventListener('click', () => loadEvent(true));
 signIn.addEventListener('click', async () => {
   signIn.disabled = true;
   authStatus.textContent = 'Opening Google sign-in…';
@@ -202,6 +344,13 @@ form.elements.every.addEventListener('change', setRecurrence);
 form.addEventListener('submit', async e => {
   e.preventDefault();
   if (!signedIn || (editing && (!authorized || !editReady))) return;
+  if ($('newOrganizer').value.trim() && !addCustomOrganizer()) return;
+  if (!$('eventOrganizers').querySelector('input:checked')) {
+    $('newOrganizerStatus').textContent = 'Choose or add an organizer.';
+    $('newOrganizer').focus();
+    return;
+  }
+  if ($('newDanceStyle').value.trim() && !addCustomDance()) return;
   const data = new FormData(form);
   const event = Object.fromEntries(data);
   event.dances = data.getAll('dances');
@@ -219,6 +368,12 @@ form.addEventListener('submit', async e => {
     });
     if (!editing) {
       form.reset();
+      customDances.clear();
+      customOrganizers.clear();
+      renderOrganizerOptions();
+      renderDanceOptions();
+      $('newOrganizerStatus').textContent = '';
+      $('newDanceStatus').textContent = '';
       setRecurrence();
     }
     submitStatus.textContent = result.message;
