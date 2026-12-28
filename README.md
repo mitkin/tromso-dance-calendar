@@ -8,7 +8,7 @@ Approved submissions are stored in Neon Postgres.
 
 1. Enable Neon Auth and add your Netlify site URL as a trusted origin.
    Follow Neon's [production checklist](https://neon.com/docs/auth/production-checklist).
-   Configure Google and Microsoft OAuth for the branch using
+   Configure Google OAuth for the branch using
    [Neon's OAuth guide](https://neon.com/docs/auth/guides/setup-oauth); production
    requires your own provider credentials. Facebook is not supported by Neon Auth.
 2. Apply `schema.sql` to the Neon database. Test schema changes on a separate
@@ -22,7 +22,7 @@ Approved submissions are stored in Neon Postgres.
 5. Add rate limiting or other abuse prevention for the submission endpoint
    before publishing the form. Submissions are not automatically moderated or deleted.
 
-Visitors sign in with Google or Microsoft before submitting. Existing email/password
+Visitors sign in with Google before submitting. Existing email/password
 accounts can also submit. Only the configured administrator can review events.
 
 Existing weekly and one-off entries remain in `data.js`; this version does not
