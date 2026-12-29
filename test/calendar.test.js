@@ -131,12 +131,25 @@ test('authorizes submissions, review and published-event management', async t =>
   ]);
   const originalFetch = neonConfig.fetchFunction;
   t.after(() => { neonConfig.fetchFunction = originalFetch; });
+  const mailgunEnvironment = ['MAILGUN_API_KEY', 'MAILGUN_DOMAIN', 'MAILGUN_FROM', 'SUBMISSION_NOTIFICATION_EMAIL']
+    .map(name => [name, process.env[name]]);
+  for (const [name] of mailgunEnvironment) delete process.env[name];
+  t.after(() => {
+    for (const [name, value] of mailgunEnvironment) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
   neonConfig.fetchFunction = async (_url, options) => {
     const { query, params } = JSON.parse(options.body);
     if (query.startsWith('SELECT id::text, event')) {
       const rows = [...records].filter(([, record]) => record.status === 'approved')
         .map(([id, record]) => [id, JSON.stringify(record.event)]);
       return Response.json({ fields: [{ name: 'id', dataTypeID: 25 }, { name: 'event', dataTypeID: 3802 }], rows });
+    }
+    if (query.startsWith('INSERT INTO calendar_submissions')) {
+      assert.equal(JSON.parse(params[0]).title, 'Dance');
+      return Response.json({ fields: [{ name: 'id', dataTypeID: 25 }], rows: [['5']] });
     }
     assert.match(query, /WHERE id = \$\d+::bigint AND status = 'approved'/);
     const id = params.at(-1);
@@ -149,6 +162,16 @@ test('authorizes submissions, review and published-event management', async t =>
   };
   const admin = await token('admin');
   const visitor = await token('visitor');
+  const savedSubmission = await handler(new Request('https://example.com/api/submissions', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + visitor, 'content-type': 'application/json' },
+    body: JSON.stringify(oneOff)
+  }));
+  assert.equal(savedSubmission.status, 201);
+  assert.deepEqual(await savedSubmission.json(), {
+    message: 'Submitted for review.',
+    notificationWarning: 'The admin notification could not be sent. The submission was saved.'
+  });
   const mutate = (method, id, bearer, body = oneOff, contentType = 'application/json') => handler(new Request(`https://example.com/api/events?id=${id}`, {
     method,
     headers: { ...(bearer ? { authorization: 'Bearer ' + bearer } : {}), 'content-type': contentType },

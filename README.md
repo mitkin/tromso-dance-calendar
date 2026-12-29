@@ -38,6 +38,20 @@ from these events and published Neon events, and allows adding new entries.
 New submissions are stored separately and require approval. Events in `data.js`
 cannot be edited or removed through the administrator interface.
 
+## Event submission email notifications
+
+Add and verify a Mailgun sending domain (a dedicated subdomain such as
+`mail.example.com` is recommended), publish the DNS records Mailgun provides,
+and create a sending API key for that domain. Set the environment variables
+`MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM` and
+`SUBMISSION_NOTIFICATION_EMAIL` in Netlify, available to functions. Set
+`MAILGUN_API_URL` to `https://api.eu.mailgun.net` if the Mailgun domain is in
+the EU region; otherwise the default is `https://api.mailgun.net`. Keep API
+keys secret and never commit them. Each new submission then triggers a
+plain-text alert to `SUBMISSION_NOTIFICATION_EMAIL` with the event details and
+review link. If the email send fails, the submission remains saved and the
+submitter sees a warning; the failure is logged by the function.
+
 ## Show how many are going (optional)
 Counts are anonymous: one vote per browser, stored in a free [Supabase](https://supabase.com) project.
 1. Create a Supabase project. In the SQL editor run:

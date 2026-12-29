@@ -1,5 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import FormData from 'form-data';
+import Mailgun from 'mailgun.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const error = (message, status) => json({ error: message }, status);
@@ -65,6 +67,38 @@ async function readEvent(request) {
   catch (e) { return { response: error(e instanceof SyntaxError ? 'Invalid JSON.' : e.message, 400) }; }
 }
 
+async function sendSubmissionNotification(id, event, request) {
+  const { MAILGUN_API_KEY, MAILGUN_DOMAIN, MAILGUN_FROM, SUBMISSION_NOTIFICATION_EMAIL } = process.env;
+  if (!MAILGUN_API_KEY || !MAILGUN_DOMAIN || !MAILGUN_FROM || !SUBMISSION_NOTIFICATION_EMAIL) {
+    throw new Error('Mailgun notification environment variables are not configured.');
+  }
+  const mailgun = new Mailgun(FormData);
+  const client = mailgun.client({
+    username: 'api',
+    key: MAILGUN_API_KEY,
+    url: process.env.MAILGUN_API_URL || 'https://api.mailgun.net'
+  });
+  const reviewUrl = new URL('/review/', request.url).href;
+  const schedule = Number.isInteger(event.weekday)
+    ? `Every ${event.every === 2 ? 'two weeks' : 'week'} on weekday ${event.weekday}`
+    : `${event.date}${event.endDate ? ` to ${event.endDate}` : ''}`;
+  const result = await client.messages.create(MAILGUN_DOMAIN, {
+    from: MAILGUN_FROM,
+    to: [SUBMISSION_NOTIFICATION_EMAIL],
+    subject: 'New event submission for review',
+    text: [
+      `Submission #${id}: ${event.title}`,
+      `Organizer: ${event.club}`,
+      `Schedule: ${schedule}`,
+      `Type: ${event.type}`,
+      `Venue: ${event.venue || 'Not specified'}`,
+      '',
+      `Review submissions: ${reviewUrl}`
+    ].join('\n')
+  });
+  console.info('Mailgun submission notification sent:', { submissionId: id, emailId: result.id });
+}
+
 let jwksUrl;
 let jwks;
 async function authenticatedUser(request) {
@@ -124,8 +158,17 @@ export default async function handler(request) {
       if (!await authenticatedUser(request)) return error('Sign in to submit an event.', 401);
       const { event, response } = await readEvent(request);
       if (response) return response;
-      await sql`INSERT INTO calendar_submissions (event) VALUES (${JSON.stringify(event)}::jsonb)`;
-      return json({ message: 'Submitted for review.' }, 201);
+      const [submission] = await sql`INSERT INTO calendar_submissions (event) VALUES (${JSON.stringify(event)}::jsonb) RETURNING id::text`;
+      try {
+        await sendSubmissionNotification(submission.id, event, request);
+        return json({ message: 'Submitted for review.' }, 201);
+      } catch (e) {
+        console.error('Submission saved, but Mailgun notification failed:', e);
+        return json({
+          message: 'Submitted for review.',
+          notificationWarning: 'The admin notification could not be sent. The submission was saved.'
+        }, 201);
+      }
     }
     if (path === '/api/review' && ['GET', 'POST'].includes(request.method)) {
       if (!process.env.CALENDAR_ADMIN_USER_ID) throw new Error('Admin authentication is not configured.');

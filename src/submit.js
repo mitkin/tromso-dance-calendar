@@ -376,7 +376,7 @@ form.addEventListener('submit', async e => {
       $('newDanceStatus').textContent = '';
       setRecurrence();
     }
-    submitStatus.textContent = result.message;
+    submitStatus.textContent = [result.message, result.notificationWarning].filter(Boolean).join(' ');
   } catch (error) {
     if (error instanceof AuthenticationError) {
       generation++;
