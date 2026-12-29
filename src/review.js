@@ -13,6 +13,7 @@ let signedIn = false;
 let authorized = false;
 let generation = 0;
 let publishedGeneration = 0;
+let organizers = [];
 
 const menu = createAccountMenu({
   onLogin() { $('authTitle').focus(); },
@@ -77,7 +78,7 @@ function renderItem(item, current, published = false) {
 
   const details = document.createElement('dl');
   details.className = 'review-details';
-  for (const [label, value] of reviewDetails(event, window.CALENDAR.clubs)) {
+  for (const [label, value] of reviewDetails(event, organizers)) {
     const field = document.createElement('div');
     const term = document.createElement('dt');
     const description = document.createElement('dd');
@@ -187,6 +188,7 @@ async function loadPublished(notice = '') {
   $('refreshPublished').disabled = true;
   try {
     const events = await api('/api/events');
+    await organizersLoaded;
     if (current !== publishedGeneration || !authorized) return;
     for (const event of events) publishedBox.append(renderItem({ event }, current, true));
     const count = events.length ? `${events.length} published event${events.length === 1 ? '' : 's'}.` : 'No published events.';
@@ -207,6 +209,7 @@ async function loadReviews(notice = '') {
   $('refreshReviews').disabled = true;
   try {
     const items = await authenticatedRequest(auth, '/api/review');
+    await organizersLoaded;
     if (current !== generation || !authorized) return;
     for (const item of items) reviewBox.append(renderItem(item, current));
     const count = items.length
@@ -287,5 +290,8 @@ $('loginForm').addEventListener('submit', async e => {
     button.disabled = false;
   }
 });
+
+// Without organizer details the review lists show organizer ids.
+const organizersLoaded = api('/api/organizers').then(list => { organizers = list; }).catch(() => {});
 
 initializeAuth();

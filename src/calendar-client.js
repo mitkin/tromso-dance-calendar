@@ -87,8 +87,16 @@ $('createAccount').addEventListener('click', async () => {
     await refreshSession();
   } catch (error) { $('loginStatus').textContent = error.message; }
 });
-api('/api/events').then(events => window.addCalendarEvents(events)).catch(error => {
-  $('calendarStatus').textContent = 'Unable to load online events: ' + error.message;
+Promise.all([
+  api('/api/events'),
+  // Without organizer details events still show, labelled with the organizer id.
+  api('/api/organizers').catch(() => [])
+]).then(([events, organizers]) => {
+  window.setOrganizers(organizers);
+  window.addCalendarEvents(events);
+  $('calendarStatus').textContent = '';
+}).catch(error => {
+  $('calendarStatus').textContent = 'Unable to load events: ' + error.message;
 });
 createCalendarAuth().then(async client => {
   auth = client;

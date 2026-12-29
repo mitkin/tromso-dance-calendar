@@ -1,7 +1,7 @@
 {
   "type": "module",
   "scripts": {
-    "build": "vite build && cp data.js dist/data.js",
+    "build": "vite build",
     "test": "node --test"
   },
   "dependencies": {

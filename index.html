@@ -65,8 +65,7 @@ button{cursor:pointer}
 .btn:disabled{cursor:wait;opacity:.65}
 .reset{margin-top:18px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:750;cursor:pointer}
 .reset:hover{text-decoration:underline}
-.stack{display:grid;gap:8px;margin-top:12px}
-.stack a{color:var(--accent);font-weight:700}
+
 .muted{color:var(--muted);font-size:13px}
 .calendar-panel{grid-area:calendar;min-width:0}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
@@ -235,21 +234,18 @@ textarea{min-height:90px;resize:vertical}
         <div id="clubs"></div>
       </div>
       <button id="reset" class="reset" hidden>Clear all filters</button>
-      <div class="stack">
-        <a id="contact" hidden>Send a correction</a>
-      </div>
     </aside>
   </div>
-  <p id="calendarStatus" class="muted calendar-status" role="status"></p>
+  <p id="calendarStatus" class="muted calendar-status" role="status">Loading events…</p>
   <footer class="foot" style="grid-column:1/-1">
-    <a id="coffee" class="btn coffee" hidden target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
-    <small class="muted" id="coffeeNote" hidden>Helps cover the domain and the time spent keeping this up to date.</small>
+    <a class="btn coffee" href="https://buymeacoffee.com/lmypfc3" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
+    <small class="muted">Helps cover the domain and the time spent keeping this up to date.</small>
   </footer>
 </div>
-<script src="data.js"></script>
 <script>
-const D=window.CALENDAR||{title:'Calendar',clubs:[],weekly:[],events:[]};
-const CLUBS=D.clubs||[];
+// Events and organizers are loaded from the database by src/calendar-client.js.
+const D={weekly:[],events:[]};
+let CLUBS=[];
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -267,51 +263,42 @@ let calendarAdmin=false;
 try{const r=localStorage.getItem('tromso-dance');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('tromso-dance',JSON.stringify(S))}catch(e){}};
 
-const SB=D.supabase&&safeUrl(D.supabase.url||'')&&D.supabase.anonKey?{url:safeUrl(D.supabase.url).replace(/\/$/,''),key:D.supabase.anonKey}:null;
-let COUNTS={};
+let COUNTS=null;
 let CID='';
 try{CID=localStorage.getItem('tromso-dance-cid')||'';if(!CID){CID=crypto.randomUUID();localStorage.setItem('tromso-dance-cid',CID)}}catch(e){}
-const sbFetch=(path,opt)=>fetch(SB.url+'/rest/v1/'+path,Object.assign({headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'}},opt));
 async function loadCounts(){
-  if(!SB)return;
-  try{const r=await sbFetch('going_counts?select=event_id,n');if(!r.ok)return;
-    COUNTS={};(await r.json()).forEach(x=>COUNTS[x.event_id]=x.n);renderCal();renderAgenda();renderUpcoming()}catch(e){}
+  try{const r=await fetch('/api/going');if(!r.ok)return;
+    COUNTS=await r.json();renderCal();renderAgenda();renderUpcoming()}catch(e){}
 }
 let queue=Promise.resolve();
 function pushGoing(id,going){
-  if(!SB||!CID)return;
+  if(!CID||!id.startsWith('neon|'))return;
   queue=queue.then(async()=>{
-    try{await sbFetch('rpc/set_going',{method:'POST',body:JSON.stringify({p_event:id,p_client:CID,p_going:going})})}catch(e){}
+    try{await fetch('/api/going',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({eventId:id,client:CID,going})})}catch(e){}
     await loadCounts();
   });
 }
 
-document.title=D.title||document.title;$('h1').textContent=D.title||'';
-if(safeUrl(D.contact||'')||/^mailto:/.test(D.contact||'')){$('contact').href=D.contact;$('contact').textContent='Send a correction';$('contact').hidden=false}
-
-const coffeeUrl=safeUrl(D.coffee||'');
-if(coffeeUrl){$('coffee').href=coffeeUrl;$('coffee').hidden=false;$('coffeeNote').hidden=false}
 const mk=(o,k)=>{
   const first=o.date||k,last=o.endDate||first,multi=last>first;
   const s=!multi||k===first?o.start:'00:00',e=!multi||k===last?o.end:'24:00';
-  return{id:o.eventId?'neon|'+o.eventId+(o.weekday===undefined?'':'|'+k):o.club+'|'+o.title+'|'+first,eventId:o.eventId,weekday:o.weekday,club:o.club,t:o.title,d:k,s:multi&&k===first&&!o.start?'00:00':s,e:multi&&k===last&&!o.end?'24:00':e,v:o.venue,x:o.desc,u:o.url,nt:!o.start,type:o.type||'Social',dances:o.dances||[],first,last,multi};
+  return{id:'neon|'+o.eventId+(o.weekday===undefined?'':'|'+k),eventId:o.eventId,weekday:o.weekday,club:o.club,t:o.title,d:k,s:multi&&k===first&&!o.start?'00:00':s,e:multi&&k===last&&!o.end?'24:00':e,v:o.venue,x:o.desc,u:o.url,nt:!o.start,type:o.type||'Social',dances:o.dances||[],first,last,multi};
 };
 function eventsOn(k){
   if(k<key(OLDEST_VISIBLE))return [];
   const d=new Date(k+'T00:00'),out=[];
-  (D.weekly||[]).forEach(w=>{
+  D.weekly.forEach(w=>{
     if(d.getDay()!==w.weekday||(w.from&&k<w.from)||(w.until&&k>w.until))return;
     if(w.every>1){const days=Math.round((d-new Date((w.from||'2000-01-03')+'T00:00'))/864e5);if(Math.floor(days/7)%w.every)return}
     out.push(mk(w,k));
   });
-  (D.events||[]).forEach(e=>{if(k>=e.date&&k<=(e.endDate||e.date))out.push(mk(e,k))});
+  D.events.forEach(e=>{if(k>=e.date&&k<=(e.endDate||e.date))out.push(mk(e,k))});
   return out;
 }
-const TYPES=(D.types||['Social','Event']).concat([...new Set([...(D.weekly||[]),...(D.events||[])].map(o=>o.type||'Social'))]).filter((t,i,a)=>a.indexOf(t)===i);
-// Only database events (those with an eventId) provide organizer and dance style filters.
-const dbEvents=()=>[...(D.weekly||[]),...(D.events||[])].filter(o=>o.eventId);
-const organizerIds=()=>[...new Set(dbEvents().map(o=>o.club).filter(Boolean))];
-const danceStyles=()=>[...new Set(dbEvents().flatMap(o=>o.dances||[]))].sort((a,b)=>a.localeCompare(b));
+const TYPES=['Social','Event'];
+const allEvents=()=>[...D.weekly,...D.events];
+const organizerIds=()=>[...new Set(allEvents().map(o=>o.club).filter(Boolean))];
+const danceStyles=()=>[...new Set(allEvents().flatMap(o=>o.dances||[]))].sort((a,b)=>a.localeCompare(b));
 const danceOk=e=>!S.onDances.length||e.dances.some(x=>S.onDances.includes(x));
 const searchableText=e=>[e.t,e.v,e.x,e.type,...e.dances,club(e.club).name].filter(Boolean).join(' ').toLocaleLowerCase();
 const byDay=k=>eventsOn(k).filter(e=>(!S.on.length||S.on.includes(e.club))&&(!S.onTypes.length||S.onTypes.includes(e.type))&&danceOk(e)&&(!query||searchableText(e).includes(query))).sort((a,b)=>mins(a.s)-mins(b.s));
@@ -420,9 +407,9 @@ function renderAgenda(){
     el.innerHTML='<div class="info"><b></b><div class="meta"></div></div>';
     const info=el.querySelector('.info');
     el.querySelector('b').textContent=e.t+' · '+c.name;
-    const n=COUNTS[e.id]||0;
+    const n=COUNTS?.[e.id]||0;
     const schedule=e.multi?fmtRange(e)+' · day '+(Math.round((new Date(e.d)-new Date(e.first))/864e5)+1)+' of '+(Math.round((new Date(e.last)-new Date(e.first))/864e5)+1):eventTime(e);
-    el.querySelector('.meta').textContent=[schedule,e.v,SB?`${n} going`:null].filter(Boolean).join(' · ');
+    el.querySelector('.meta').textContent=[schedule,e.v,COUNTS?`${n} going`:null].filter(Boolean).join(' · ');
     if(e.type!=='Social'){const bd=document.createElement('span');bd.className='badge';bd.textContent=e.type;el.querySelector('b').after(bd)}
     e.dances.slice().reverse().forEach(x=>{const bd=document.createElement('span');bd.className='badge dance';bd.textContent=x;el.querySelector('b').after(bd)});
     const ds=e.x||c.desc||'',us=safeUrl(e.u===undefined?c.url||'':e.u);
@@ -461,7 +448,7 @@ function renderUpcoming(){
     const t=document.createElement('div');t.className='what';
     const n=document.createElement('b');n.textContent=e.t;
     const m=document.createElement('span');m.className='meta';
-    m.textContent=[c.name,e.v,SB?`${COUNTS[e.id]||0} going`:null].filter(Boolean).join(' · ');
+    m.textContent=[c.name,e.v,COUNTS?`${COUNTS[e.id]||0} going`:null].filter(Boolean).join(' · ');
     t.append(n);
     if(e.type!=='Social'){const bd=document.createElement('span');bd.className='badge';bd.textContent=e.type;t.append(bd)}
     e.dances.forEach(x=>{const bd=document.createElement('span');bd.className='badge dance';bd.textContent=x;t.append(bd)});
@@ -495,10 +482,21 @@ $('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);ren
 $('today').onclick=()=>{view=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);sel=key(TODAY);render()};
 render();
 loadCounts();
+// "Going" marks saved before events moved to the database used "organizer|title|date" IDs.
+function migrateGoing(events){
+  const ids=S.going.map(id=>{
+    const at=id.lastIndexOf('|'),name=id.slice(0,at),date=id.slice(at+1);
+    const e=events.find(e=>e.club+'|'+e.title===name&&(Number.isInteger(e.weekday)||e.date===date));
+    return e?'neon|'+e.eventId+(Number.isInteger(e.weekday)?'|'+date:''):id;
+  });
+  if(ids.some((id,i)=>id!==S.going[i])){S.going=ids;save()}
+}
+window.setOrganizers=organizers=>{CLUBS=organizers};
 window.addCalendarEvents=events=>{
+  migrateGoing(events);
   events.forEach(e=>{
-    if(e.eventId&&[...(D.weekly||[]),...(D.events||[])].some(item=>item.eventId===e.eventId))return;
-    if(Number.isInteger(e.weekday))(D.weekly||(D.weekly=[])).push(e);else (D.events||(D.events=[])).push(e);
+    if(allEvents().some(item=>item.eventId===e.eventId))return;
+    if(Number.isInteger(e.weekday))D.weekly.push(e);else D.events.push(e);
     if(e.type&&!TYPES.includes(e.type))TYPES.push(e.type);
   });
   pruneFilters();
@@ -506,8 +504,8 @@ window.addCalendarEvents=events=>{
 };
 window.setCalendarAdmin=value=>{calendarAdmin=value===true;renderAgenda()};
 window.removeCalendarEvent=id=>{
-  D.weekly=(D.weekly||[]).filter(event=>event.eventId!==id);
-  D.events=(D.events||[]).filter(event=>event.eventId!==id);
+  D.weekly=D.weekly.filter(event=>event.eventId!==id);
+  D.events=D.events.filter(event=>event.eventId!==id);
   pruneFilters();
   render();
 };

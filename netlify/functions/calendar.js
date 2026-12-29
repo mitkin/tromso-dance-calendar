@@ -140,6 +140,29 @@ export default async function handler(request) {
       const rows = await sql`SELECT id::text, event FROM calendar_submissions WHERE status = 'approved' ORDER BY id`;
       return json(rows.map(row => ({ ...row.event, eventId: row.id })));
     }
+    if (path === '/api/organizers' && request.method === 'GET') {
+      return json(await sql`SELECT id, name, color, url FROM organizers ORDER BY name`);
+    }
+    if (path === '/api/going' && request.method === 'GET') {
+      const rows = await sql`SELECT event_id, count(*)::int AS n FROM going GROUP BY event_id`;
+      return json(Object.fromEntries(rows.map(row => [row.event_id, row.n])));
+    }
+    if (path === '/api/going' && request.method === 'POST') {
+      // Anonymous on purpose: one vote per browser, identified by a random client ID.
+      const body = await request.json().catch(() => null);
+      const match = typeof body?.eventId === 'string' && /^neon\|([1-9]\d{0,17})(\|\d{4}-\d{2}-\d{2})?$/.exec(body.eventId);
+      const client = typeof body?.client === 'string' && /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.client);
+      if (!match || !client || typeof body.going !== 'boolean') return error('Invalid attendance.', 400);
+      if (body.going) {
+        await sql`INSERT INTO going (event_id, client)
+          SELECT ${body.eventId}, ${body.client}::uuid
+          WHERE EXISTS (SELECT 1 FROM calendar_submissions WHERE id = ${match[1]}::bigint AND status = 'approved')
+          ON CONFLICT DO NOTHING`;
+      } else {
+        await sql`DELETE FROM going WHERE event_id = ${body.eventId} AND client = ${body.client}::uuid`;
+      }
+      return json({ message: 'Attendance saved.' });
+    }
     if (path === '/api/events' && ['PUT', 'DELETE'].includes(request.method)) {
       if (!process.env.CALENDAR_ADMIN_USER_ID) throw new Error('Admin authentication is not configured.');
       if (await authenticatedUser(request) !== process.env.CALENDAR_ADMIN_USER_ID) return error('Not authorized.', 401);
@@ -189,4 +212,4 @@ export default async function handler(request) {
   }
 }
 
-export const config = { path: ['/api/config', '/api/permissions', '/api/events', '/api/submissions', '/api/review'] };
+export const config = { path: ['/api/config', '/api/permissions', '/api/events', '/api/submissions', '/api/review', '/api/organizers', '/api/going'] };

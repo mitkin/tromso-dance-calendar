@@ -28,6 +28,15 @@ test('derives organizers from events and resolves known club names', () => {
   assert.deepEqual(organizersFromEvents([], clubs), []);
 });
 
+test('rejects malformed attendance before touching the database', async () => {
+  process.env.DATABASE_URL = 'postgresql://test:test@localhost/test';
+  const vote = { eventId: 'neon|1|2027-02-26', client: '3f2b8a1e-9c4d-4e6f-8a2b-1c3d5e7f9a0b', going: true };
+  for (const body of [{ ...vote, eventId: 'club|Dance|2027-02-26' }, { ...vote, client: 'x' }, { ...vote, going: 'yes' }, null]) {
+    const response = await handler(new Request('https://example.com/api/going', { method: 'POST', body: JSON.stringify(body) }));
+    assert.equal(response.status, 400);
+  }
+});
+
 test('validates one-off and recurring events', () => {
   assert.equal(validateEvent(oneOff).date, '2027-02-26');
   const weekly = validateEvent({ ...oneOff, recurring: true, weekday: 5, every: 2, from: '2027-02-26' });

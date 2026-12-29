@@ -16,6 +16,7 @@ let authorized = false;
 let editReady = false;
 let generation = 0;
 let publishedEvents = [];
+let organizerDetails = [];
 let eventsRequest;
 const customDances = new Set();
 const customOrganizers = new Set();
@@ -79,7 +80,7 @@ function renderOrganizerOptions() {
   const focused = document.activeElement?.name === 'club' ? document.activeElement.value : null;
   const events = [...publishedEvents,
     ...[...customOrganizers, ...(selected ? [selected] : [])].map(club => ({ club }))];
-  const organizers = organizersFromEvents(events, window.CALENDAR.clubs);
+  const organizers = organizersFromEvents(events, organizerDetails);
   $('eventOrganizers').replaceChildren();
   organizers.forEach((organizer, index) => addOrganizer(organizer, selected ? organizer.id === selected : index === 0));
   if (focused !== null) [...$('eventOrganizers').querySelectorAll('input')].find(input => input.value === focused)?.focus();
@@ -98,7 +99,10 @@ function renderDanceOptions() {
 
 function fetchPublishedEvents(refresh = false) {
   if (refresh || !eventsRequest) {
-    eventsRequest = api('/api/events').catch(error => {
+    eventsRequest = Promise.all([api('/api/events'), api('/api/organizers').catch(() => [])]).then(([events, organizers]) => {
+      organizerDetails = organizers;
+      return events;
+    }).catch(error => {
       eventsRequest = undefined;
       throw error;
     });
@@ -142,7 +146,7 @@ function addCustomOrganizer() {
   const inputs = [...$('eventOrganizers').querySelectorAll('input')];
   let existing = inputs.find(input => input.value.toLocaleLowerCase() === key || input.parentElement.textContent.toLocaleLowerCase() === key);
   if (!existing) {
-    const configured = window.CALENDAR.clubs.find(club => club.id.toLocaleLowerCase() === key || club.name.toLocaleLowerCase() === key);
+    const configured = organizerDetails.find(club => club.id.toLocaleLowerCase() === key || club.name.toLocaleLowerCase() === key);
     const id = configured?.id || value;
     customOrganizers.add(id);
     renderOrganizerOptions();

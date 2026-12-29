@@ -31,14 +31,19 @@ entry. Edits and removals affect the entire repeating series. Removing an event
 unpublishes it and retains its record with status `rejected`; it cannot be
 restored through the current interface.
 
-Existing weekly and one-off entries remain in `data.js`; this version does not
-migrate them to Neon. Organizer names, colors and websites are also configured
-there. The calendar's organizer and dance style filters, and the submission
-form's choices, come only from published Neon events, so organizers and styles
-used only in `data.js` appear on events without a filter. The form also allows
-adding new organizers and styles.
-New submissions are stored separately and require approval. Events in `data.js`
-cannot be edited or removed through the administrator interface.
+All events, including weekly series, are approved rows in `calendar_submissions`.
+Organizer names, colors and websites are rows in the `organizers` table. A new
+organizer added through the form works right away, shown by its ID in gray; to
+give it a name, color and website, run:
+
+```sql
+INSERT INTO organizers (id, name, color, url)
+VALUES ('the-id-used-on-events', 'Display name', '#87cefa', 'https://example.com/');
+```
+
+The organizer and dance style filters and form choices are derived from the
+published events. The page title and "Buy me a coffee" link are in `index.html`.
+New submissions require approval.
 
 ## Event submission email notifications
 
@@ -54,28 +59,10 @@ plain-text alert to `SUBMISSION_NOTIFICATION_EMAIL` with the event details and
 review link. If the email send fails, the submission remains saved and the
 submitter sees a warning; the failure is logged by the function.
 
-## Show how many are going (optional)
-Counts are anonymous: one vote per browser, stored in a free [Supabase](https://supabase.com) project.
-1. Create a Supabase project. In the SQL editor run:
-   ```sql
-   create table going(event_id text not null check (length(event_id) <= 300), client_id uuid not null, primary key (event_id, client_id));
-   alter table going enable row level security;
-   create view going_counts as select event_id, count(*)::int as n from going group by event_id;
-   grant select on going_counts to anon;
-   create function set_going(p_event text, p_client uuid, p_going boolean) returns void
-   language plpgsql security definer set search_path = public as $$
-   begin
-     if length(p_event) > 300 then return; end if;
-     if p_going then insert into going values (p_event, p_client) on conflict do nothing;
-     else delete from going where event_id = p_event and client_id = p_client; end if;
-   end $$;
-   revoke all on function set_going(text, uuid, boolean) from public;
-   grant execute on function set_going(text, uuid, boolean) to anon;
-   ```
-2. Under Project Settings > API, copy the project URL and the `anon` public key into `supabase` in `data.js`.
-3. Commit and push. Never put the `service_role` key in this repository.
-
-Votes are not verified, so counts can be inflated by someone determined; treat them as a guide.
+## Show how many are going
+Counts are anonymous: one vote per browser, stored in the `going` table in Neon
+and served by `/api/going`. Votes are not verified, so counts can be inflated by
+someone determined; treat them as a guide.
 
 ## Test locally
 
