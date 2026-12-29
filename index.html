@@ -5,104 +5,157 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tromsø social dance calendar</title>
 <style>
-:root{--bg:#e9f0f4;--surface:#fff;--ink:#11263a;--muted:#546a7c;--line:#cfdbe3;--accent:#0b7a6b;--on-accent:#fff;--bad:#c4262e;--bad-bg:#fde8e9}
-@media (prefers-color-scheme:dark){:root{--bg:#0c1824;--surface:#132536;--ink:#e8f3f7;--muted:#9bb2c1;--line:#25405a;--accent:#4fd1b5;--on-accent:#0c1824;--bad:#ff8d93;--bad-bg:#3d1d2a}}
+:root{color-scheme:light dark;--bg:#edf3f5;--surface:#fff;--ink:#11263a;--muted:#546a7c;--line:#d5e0e5;--accent:#0b7a6b;--on-accent:#fff;--soft:#e6f4f0;--shadow:0 12px 35px rgba(17,38,58,.06);--bad:#c4262e;--bad-bg:#fde8e9}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1824;--surface:#132536;--ink:#e8f3f7;--muted:#9bb2c1;--line:#25405a;--accent:#4fd1b5;--on-accent:#0c1824;--soft:#173c3d;--shadow:none;--bad:#ff8d93;--bad-bg:#3d1d2a}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-h1,h2,h3{margin:0;letter-spacing:-.01em;line-height:1.15}
-button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.app{max-width:1200px;margin:0 auto;padding:16px;display:grid;grid-template-columns:260px 1fr;gap:16px}
-@media(max-width:860px){.app{grid-template-columns:1fr}}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
-.topbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}
-.topbar-brand{color:var(--ink);font-weight:800;text-decoration:none}
-.account-panel{grid-column:1/-1}
-.account-panel h2{font-size:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,p{margin-top:0}
+h1,h2,h3{letter-spacing:-.025em;line-height:1.15}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.app{max-width:1120px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+.calendar-layout{display:grid;grid-template-columns:minmax(230px,270px) minmax(0,1fr);grid-template-areas:"filters calendar";gap:24px;align-items:start}
+.topbar,.page-heading,.account-panel,.calendar-status,.foot{grid-column:1/-1}
+.panel{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;padding:12px 20px}
+.topbar-brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;letter-spacing:-.02em;text-decoration:none}
+.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:var(--accent);color:var(--on-accent);font-size:19px}
+.brand-secondary{color:var(--muted);font-weight:550}
+.header-actions{display:flex;align-items:center;gap:12px}
+.page-heading{max-width:740px;padding:12px 0 0}
+.eyebrow{margin:0 0 10px;color:var(--accent);font-size:11px;letter-spacing:.13em;font-weight:800}
+.page-heading h1{font-size:clamp(34px,5vw,48px);margin-bottom:12px}
+.page-heading .sub{max-width:650px;color:var(--muted);font-size:17px;margin:0}
+.account-panel h2{font-size:20px;margin-bottom:0}
 .account-panel .panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .account-panel details{margin-top:16px}
-h1{font-size:26px;margin-bottom:6px}
-.sub{color:var(--muted);margin:0 0 16px}
-.row1{display:flex;gap:6px;margin-bottom:4px;position:relative}
-.row1:has(.site) .club{padding-right:28px}
-.club{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:13px;border:1px solid var(--line);border-radius:8px;background:transparent;text-align:left}
+.filters{grid-area:filters;align-self:start}
+.filter-heading{display:flex;align-items:start;justify-content:space-between;gap:8px;margin-bottom:20px}
+.filter-heading h2{font-size:20px;margin:0}
+.filter-count{color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap}
+.search-label{display:block;color:var(--ink);font-size:13px;font-weight:750}
+.search-box{display:flex;align-items:center;gap:4px;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:4px}
+.search-box:focus-within{border-color:var(--accent)}
+.search-box input{width:100%;min-width:0;border:0;background:transparent;padding:7px 8px;outline:none}
+.search-box input::placeholder{color:var(--muted);opacity:.8}
+.search-clear{width:32px;height:32px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:20px}
+.search-clear:hover{background:var(--bg);color:var(--ink)}
+.types{display:flex;flex-wrap:wrap;gap:7px;margin-top:20px;align-items:center}
+.types .muted{width:100%;margin-bottom:2px}
+.tag{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 11px;font-weight:700;font-size:13px}
+.tag:hover{border-color:var(--accent)}
+.tag[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.orgs{margin-top:22px}
+.orgs>.muted{margin-bottom:8px;font-weight:750;color:var(--ink)}
+.row1{display:flex;gap:6px;margin-bottom:6px;position:relative}
+.row1:has(.site) .club{padding-right:34px}
+.club{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:13px;border:1px solid var(--line);border-radius:9px;background:transparent;text-align:left}
 .club b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .club .sw{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
-.club[aria-pressed="true"]{border:2px solid var(--c);padding:3px 7px;background:color-mix(in srgb,var(--c) 22%,transparent)}
-.club[aria-pressed="true"] .sw{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
-.site{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:var(--muted);opacity:.55;text-decoration:none;font-size:13px}
+.club:hover{border-color:var(--accent)}
+.club[aria-pressed="true"]{border:2px solid var(--c);padding:7px 9px;background:color-mix(in srgb,var(--c) 16%,transparent)}
+.club[aria-pressed="true"] .sw{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 28%,transparent)}
+.site{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:7px;color:var(--muted);opacity:.7;text-decoration:none;font-size:13px}
 .site:hover,.site:focus-visible{color:var(--accent);opacity:1}
-.foot{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0 12px;text-align:center}
-.foot a.coffee{text-decoration:none;background:#ffdd00;border-color:#ffdd00;color:#11263a}
-.btn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 12px;font-weight:700}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn,.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:9px 14px;font-weight:750;text-decoration:none}
+.btn:hover,.button:hover{border-color:var(--accent)}
+.btn.primary,.button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn:disabled{cursor:wait;opacity:.65}
+.reset{margin-top:18px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.reset:hover{text-decoration:underline}
 .stack{display:grid;gap:8px;margin-top:12px}
 .stack a{color:var(--accent);font-weight:700}
 .muted{color:var(--muted);font-size:13px}
-.bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
-.bar h2{font-size:24px;flex:1;min-width:150px}
-.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.dow{font-weight:700;color:var(--muted);font-size:12px;padding:2px 4px}
-.cell{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:4px;background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.calendar-panel{grid-area:calendar;min-width:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.bar-title .eyebrow{margin-bottom:6px}
+.bar-title h2{font-size:27px;margin:0}
+.bar-title .muted{margin:6px 0 0}
+.bar-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.view-switch{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+.view-switch button{min-height:36px;border:0;border-radius:8px;background:transparent;padding:7px 12px;color:var(--muted);font-size:13px;font-weight:750}
+.view-switch button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px #11263a1a}
+.month-controls{display:flex;align-items:center;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow{font-weight:750;color:var(--muted);font-size:12px;padding:2px 6px 6px}
+.cell{min-height:94px;min-width:0;border:1px solid var(--line);border-radius:11px;padding:6px;background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:4px;overflow:hidden;transition:border-color .15s,background .15s}
+.cell:hover{border-color:var(--accent)}
 .cell.out{opacity:.45}
-.cell.sel{outline:3px solid var(--accent);outline-offset:-1px}
-.cell .n{font-weight:700;font-size:13px;padding:0 3px}
-.cell.today .n{background:var(--accent);color:var(--on-accent);border-radius:999px;display:inline-block;width:24px;text-align:center;padding:0}
-.chip{font-size:11px;line-height:1.2;padding:2px 4px;border-radius:5px;border:1.5px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--soft)}
+.cell .n{font-weight:750;font-size:13px;padding:1px 3px}
+.cell.today .n{background:var(--accent);color:var(--on-accent);border-radius:999px;display:inline-block;width:24px;text-align:center;padding:1px 0}
+.chip{font-size:11px;line-height:1.25;padding:3px 5px;border-radius:6px;border:1px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip.going{background:var(--c);color:#fff;font-weight:700}
 .more{font-size:11px;color:var(--muted);padding-left:3px}
-@media(max-width:640px){.cell{min-height:58px}.chip{font-size:0;height:8px;padding:0;border-radius:4px}}
-.agenda h3{font-size:20px;margin-bottom:10px}
-.ev{border-left:6px solid var(--c);background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.agenda{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.agenda h3{font-size:20px;margin:0}
+.ev{border-left:4px solid var(--c);background:var(--bg);border-radius:12px;padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .ev .info{flex:1;min-width:200px}
 .ev b{font-size:16px}
 .meta{color:var(--muted)}
-.desc{margin:6px 0 0}
-.ev a{color:var(--accent);font-weight:700}
+.desc{margin:8px 0 0}
+.ev a{display:inline-block;margin-top:8px;color:var(--accent);font-weight:750}
 .ev .admin-actions{display:flex;gap:6px;flex-wrap:wrap}
 .ev .admin-actions a{text-decoration:none}
 .go[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff}
-.empty{color:var(--muted)}
-.orgs{margin-top:14px}.orgs .muted{margin-bottom:6px}
-.reset{margin-top:10px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;opacity:.8;cursor:pointer}
-.reset:hover,.reset:focus-visible{color:var(--accent);opacity:1}
-.types{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
-.types .muted{width:100%}
-.tag{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
-.tag[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.badge{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
+.empty{color:var(--muted);margin:0;padding:16px;border:1px dashed var(--line);border-radius:12px}
+.empty-action{display:inline-flex;align-items:center;gap:8px;margin:12px 0 0;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:750;cursor:pointer}
+.empty-action:hover{text-decoration:underline}
+.badge{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
 .badge.dance{border-color:var(--accent);color:var(--accent)}
-.upcoming h3{font-size:20px;margin-bottom:10px}
-.up{display:grid;grid-template-columns:200px 1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;border:0;border-left:6px solid var(--c);background:var(--bg);border-radius:10px;padding:8px 12px;margin-bottom:6px}
-.up .when{font-weight:700}
+.upcoming h3{font-size:20px;margin:0}
+.up{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surface);border-radius:12px;padding:8px 10px;margin-bottom:9px}
+.up:hover{border-color:var(--accent)}
+.up-main{flex:1;min-width:0;display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:0;background:transparent;padding:5px;color:inherit}
+.up .when{font-weight:750}
+.up .what{min-width:0}
 .up .what b{font-size:15px}
-.up .going-tag{font-size:12px;font-weight:700;color:var(--accent)}
-@media(max-width:640px){.up{grid-template-columns:1fr}}
+.up .what .meta{font-size:13px}
+.up .going-tag{font-size:12px;font-weight:750;color:var(--accent)}
+.up .attendance{flex:none}
+.calendar-status{margin:0;text-align:center}
+.foot{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0 12px;text-align:center}
+.foot a.coffee{text-decoration:none;background:#ffdd00;border-color:#ffdd00;color:#11263a}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}
 .form-grid label{display:grid;gap:4px;font-weight:600}
-input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+input,select,textarea{min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);padding:9px 11px}
 textarea{min-height:90px;resize:vertical}
+@media(max-width:860px){.calendar-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"calendar" "filters"}}
+@media(max-width:640px){.app{padding:16px;gap:16px}.panel{padding:20px}.topbar{padding:10px 14px}.page-heading{padding-top:6px}.calendar-panel{padding:16px}.bar{align-items:flex-start;flex-direction:column}.bar-actions{width:100%;justify-content:space-between}.cell{min-height:58px;padding:4px}.chip{font-size:0;height:7px;padding:0;border-radius:4px}.up{align-items:stretch;flex-direction:column;gap:4px}.up-main{grid-template-columns:1fr;gap:3px;padding:6px 4px}.up .attendance{align-self:flex-start}.ev .info{min-width:100%}}
+@media(max-width:520px){.app{padding:12px;gap:14px}.brand-secondary{display:none}.header-actions{gap:7px}.header-actions .button{min-height:38px;padding:7px 9px;font-size:13px}.panel{border-radius:15px;padding:18px}.calendar-panel{padding:14px}.view-switch button{padding:7px 9px}.month-controls{gap:4px}.month-controls .btn{min-height:38px;padding:7px 10px}.grid{gap:3px}.cell{min-height:48px}.page-heading h1{font-size:34px}.up .what .meta{display:block;margin-top:3px}}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="panel topbar">
-    <a class="topbar-brand" href="/">Tromsø dance calendar</a>
-    <nav aria-label="Account navigation">
-      <details class="nav-menu" id="navMenu">
-        <summary aria-label="Open account menu"><span class="menu-icon" aria-hidden="true">☰</span> Menu</summary>
-        <div class="menu-items">
-          <button id="openLogin" type="button">Sign in</button>
-          <a href="/submit/">Submit an event</a>
-          <button id="openReview" type="button" hidden>Review submissions</button>
-          <button id="signOut" type="button" hidden>Sign out</button>
-          <p id="menuStatus" class="muted menu-status" role="status"></p>
-          <button id="retryPermissions" type="button" hidden>Retry admin access check</button>
-        </div>
-      </details>
-    </nav>
+    <a class="topbar-brand" href="/" aria-label="Tromsø social dance calendar home">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span>Tromsø <span class="brand-secondary">dance calendar</span></span>
+    </a>
+    <div class="header-actions">
+      <a class="button primary" href="/submit/">Submit an event</a>
+      <nav aria-label="Account navigation">
+        <details class="nav-menu" id="navMenu">
+          <summary aria-label="Open account menu"><span class="menu-icon" aria-hidden="true">☰</span> Menu</summary>
+          <div class="menu-items">
+            <button id="openLogin" type="button">Sign in</button>
+            <button id="openReview" type="button" hidden>Review submissions</button>
+            <button id="signOut" type="button" hidden>Sign out</button>
+            <p id="menuStatus" class="muted menu-status" role="status"></p>
+            <button id="retryPermissions" type="button" hidden>Retry admin access check</button>
+          </div>
+        </details>
+      </nav>
+    </div>
   </header>
+  <section class="page-heading">
+    <p class="eyebrow">COMMUNITY CALENDAR</p>
+    <h1 id="h1">Tromsø social dance calendar</h1>
+    <p class="sub">All socials and events in one place. Find your next dance, then mark that you’re going.</p>
+  </section>
   <section id="loginPanel" class="panel account-panel" aria-labelledby="loginTitle" hidden>
     <div class="panel-heading">
       <h2 id="loginTitle" tabindex="-1">Sign in</h2>
@@ -120,39 +173,74 @@ textarea{min-height:90px;resize:vertical}
     </details>
     <p id="loginStatus" role="status"></p>
   </section>
-  <aside class="panel">
-    <h1 id="h1">Tromsø social dance calendar</h1>
-    <p class="sub">All socials in one place. Mark what you’re going to.</p>
-    <div id="types" class="types"></div>
-    <div class="orgs">
-      <div class="muted">Organizer</div>
-      <div id="clubs"></div>
-    </div>
-    <button id="reset" class="reset" hidden>Reset all filters</button>
-    <div class="stack">
-      <a id="contact" hidden>Send a correction</a>
-    </div>
-  </aside>
-  <main class="panel">
-    <div class="bar">
-      <h2 id="title"></h2>
-      <button class="btn" id="prev" aria-label="Previous month">‹</button>
-      <button class="btn" id="today">Today</button>
-      <button class="btn" id="next" aria-label="Next month">›</button>
-    </div>
-    <div class="grid" id="dows"></div>
-    <div class="grid" id="cal"></div>
-    <section class="agenda" style="margin-top:18px" aria-live="polite">
-      <h3 id="dayTitle"></h3>
-      <p id="adminStatus" class="muted" role="status"></p>
-      <div id="agenda"></div>
-    </section>
-  </main>
-  <section class="panel upcoming" style="grid-column:1/-1">
-    <h3>All upcoming socials</h3>
-    <div id="upcoming"></div>
-  </section>
-  <p id="calendarStatus" class="muted" role="status" style="grid-column:1/-1"></p>
+  <div class="calendar-layout">
+    <main class="panel calendar-panel">
+      <div class="bar">
+        <div class="bar-title">
+          <p class="eyebrow">DISCOVER</p>
+          <h2 id="title"></h2>
+          <p id="calendarHint" class="muted">Choose a day to see what’s happening.</p>
+        </div>
+        <div class="bar-actions">
+          <div class="view-switch" role="group" aria-label="Calendar view">
+            <button id="monthMode" type="button" aria-pressed="true">Month</button>
+            <button id="agendaMode" type="button" aria-pressed="false">Upcoming</button>
+          </div>
+          <div id="monthControls" class="month-controls">
+            <button class="btn" id="prev" aria-label="Previous month">‹</button>
+            <button class="btn" id="today">Today</button>
+            <button class="btn" id="next" aria-label="Next month">›</button>
+          </div>
+        </div>
+      </div>
+      <section id="monthView" aria-label="Calendar month view">
+        <div class="grid" id="dows"></div>
+        <div class="grid" id="cal"></div>
+        <section class="agenda" aria-live="polite">
+          <div class="section-heading">
+            <h3 id="dayTitle"></h3>
+            <span id="dayCount" class="badge"></span>
+          </div>
+          <p id="adminStatus" class="muted" role="status"></p>
+          <div id="agenda"></div>
+        </section>
+      </section>
+      <section id="agendaView" class="agenda upcoming" aria-label="Upcoming dance events" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">UP NEXT</p>
+            <h3>Upcoming dance events</h3>
+          </div>
+          <p id="upcomingCount" class="muted"></p>
+        </div>
+        <div id="upcoming"></div>
+      </section>
+    </main>
+    <aside class="panel filters" aria-labelledby="filterTitle">
+      <div class="filter-heading">
+        <div>
+          <p class="eyebrow">PLAN YOUR DANCE</p>
+          <h2 id="filterTitle">Find your next dance</h2>
+        </div>
+        <span id="filterCount" class="filter-count" aria-live="polite"></span>
+      </div>
+      <label class="search-label" for="eventSearch">Search events</label>
+      <span class="search-box">
+        <input id="eventSearch" type="search" placeholder="Event, venue, organizer…" autocomplete="off">
+        <button id="clearSearch" class="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+      </span>
+      <div id="types" class="types"></div>
+      <div id="orgs" class="orgs" hidden>
+        <div class="muted">Organizer</div>
+        <div id="clubs"></div>
+      </div>
+      <button id="reset" class="reset" hidden>Clear all filters</button>
+      <div class="stack">
+        <a id="contact" hidden>Send a correction</a>
+      </div>
+    </aside>
+  </div>
+  <p id="calendarStatus" class="muted calendar-status" role="status"></p>
   <footer class="foot" style="grid-column:1/-1">
     <a id="coffee" class="btn coffee" hidden target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
     <small class="muted" id="coffeeNote" hidden>Helps cover the domain and the time spent keeping this up to date.</small>
@@ -173,6 +261,8 @@ const TODAY=new Date();TODAY.setHours(0,0,0,0);
 const OLDEST_VISIBLE=new Date(TODAY);OLDEST_VISIBLE.setDate(OLDEST_VISIBLE.getDate()-7);
 let view=new Date(TODAY.getFullYear(),TODAY.getMonth(),1),sel=key(TODAY);
 let S={on:[],going:[],onTypes:[],onDances:[]};
+let query='';
+let calendarViewMode=window.matchMedia('(max-width: 760px)').matches?'upcoming':'month';
 let calendarAdmin=false;
 try{const r=localStorage.getItem('tromso-dance');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('tromso-dance',JSON.stringify(S))}catch(e){}};
@@ -218,16 +308,50 @@ function eventsOn(k){
   return out;
 }
 const TYPES=(D.types||['Social','Event']).concat([...new Set([...(D.weekly||[]),...(D.events||[])].map(o=>o.type||'Social'))]).filter((t,i,a)=>a.indexOf(t)===i);
-const DANCES=(D.dances||['Bachata','Salsa','Zouk','Kizomba','WCS']).concat([...new Set([...(D.weekly||[]),...(D.events||[])].flatMap(o=>o.dances||[]))]).filter((t,i,a)=>a.indexOf(t)===i);
+// Only database events (those with an eventId) provide organizer and dance style filters.
+const dbEvents=()=>[...(D.weekly||[]),...(D.events||[])].filter(o=>o.eventId);
+const organizerIds=()=>[...new Set(dbEvents().map(o=>o.club).filter(Boolean))];
+const danceStyles=()=>[...new Set(dbEvents().flatMap(o=>o.dances||[]))].sort((a,b)=>a.localeCompare(b));
 const danceOk=e=>!S.onDances.length||e.dances.some(x=>S.onDances.includes(x));
-const byDay=k=>eventsOn(k).filter(e=>(!S.on.length||S.on.includes(e.club))&&(!S.onTypes.length||S.onTypes.includes(e.type))&&danceOk(e)).sort((a,b)=>mins(a.s)-mins(b.s));
+const searchableText=e=>[e.t,e.v,e.x,e.type,...e.dances,club(e.club).name].filter(Boolean).join(' ').toLocaleLowerCase();
+const byDay=k=>eventsOn(k).filter(e=>(!S.on.length||S.on.includes(e.club))&&(!S.onTypes.length||S.onTypes.includes(e.type))&&danceOk(e)&&(!query||searchableText(e).includes(query))).sort((a,b)=>mins(a.s)-mins(b.s));
+const eventCount=n=>`${n} ${n===1?'event':'events'}`;
+const eventTime=e=>e.nt||!e.s?'':e.e&&e.e!=='24:00'?`${e.s}–${e.e}`:e.s;
+function upcomingEntries(){
+  const entries=[];
+  for(let i=0;i<180;i++){
+    const d=new Date(TODAY);d.setDate(d.getDate()+i);const k=key(d);
+    byDay(k).forEach(e=>{if(!e.multi||i===0||k===e.first)entries.push({event:e,date:k})});
+  }
+  return entries;
+}
+function nextUpcomingEvent(after=key(TODAY)){
+  return upcomingEntries().find(item=>item.date>after);
+}
+function updateFilterSummary(){
+  const count=S.on.length+S.onTypes.length+S.onDances.length+(query?1:0);
+  $('filterCount').textContent=count?`${count} active`:'';
+  $('reset').hidden=!count;
+  $('clearSearch').hidden=!query;
+}
+function setCalendarView(mode){
+  calendarViewMode=mode;
+  const isMonth=mode==='month';
+  $('title').textContent=isMonth?view.toLocaleDateString('en-GB',{month:'long',year:'numeric'}):'Upcoming events';
+  $('monthView').hidden=!isMonth;
+  $('agendaView').hidden=isMonth;
+  $('monthControls').hidden=!isMonth;
+  $('monthMode').setAttribute('aria-pressed',isMonth);
+  $('agendaMode').setAttribute('aria-pressed',!isMonth);
+  $('calendarHint').textContent=isMonth?'Choose a day to see what’s happening.':'Browse upcoming socials and events.';
+}
 function renderTypes(){
   const box=$('types');box.innerHTML='';
-  const rb=$('reset');rb.hidden=!(S.on.length||S.onTypes.length||S.onDances.length);
-  rb.onclick=()=>{S.on=[];S.onTypes=[];S.onDances=[];save();render()};
-  const groups=[['Type',TYPES,'onTypes'],['Dance',DANCES,'onDances']];
-  groups.forEach(([label,list,k])=>{
-    if(list.length<2)return;
+  const rb=$('reset');
+  rb.onclick=()=>{S.on=[];S.onTypes=[];S.onDances=[];query='';$('eventSearch').value='';save();render()};
+  const groups=[['Type',TYPES,'onTypes',2],['Dance styles',danceStyles(),'onDances',1]];
+  groups.forEach(([label,list,k,min])=>{
+    if(list.length<min)return;
     const h=document.createElement('div');h.className='muted';h.textContent=label;box.appendChild(h);
     list.forEach(t=>{
       const b=document.createElement('button');b.className='tag';
@@ -236,12 +360,13 @@ function renderTypes(){
       box.appendChild(b);
     });
   });
+  updateFilterSummary();
 }
 function renderClubs(){
   const box=$('clubs');box.innerHTML='';
-  const extra=[...new Set([...(D.weekly||[]),...(D.events||[])].map(event=>event.club))]
-    .filter(id=>id&&!CLUBS.some(c=>c.id===id)).map(club);
-  CLUBS.concat(extra).forEach(c=>{
+  const organizers=organizerIds().map(club).sort((a,b)=>a.name.localeCompare(b.name));
+  $('orgs').hidden=!organizers.length;
+  organizers.forEach(c=>{
     const row=document.createElement('div');row.className='row1';
     const b=document.createElement('button');b.className='club';b.style.setProperty('--c',c.color);
     b.setAttribute('aria-pressed',S.on.includes(c.id));
@@ -254,7 +379,7 @@ function renderClubs(){
   });
 }
 function renderCal(){
-  $('title').textContent=view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  $('title').textContent=calendarViewMode==='month'?view.toLocaleDateString('en-GB',{month:'long',year:'numeric'}):'Upcoming events';
   const start=new Date(view);start.setDate(1-((view.getDay()+6)%7));
   const g=$('cal');g.innerHTML='';
   for(let i=0;i<42;i++){
@@ -262,7 +387,7 @@ function renderCal(){
     const k=key(d),evs=byDay(k);
     const b=document.createElement('button');
     b.className='cell'+(d.getMonth()!==view.getMonth()?' out':'')+(k===sel?' sel':'')+(k===key(TODAY)?' today':'');
-    b.setAttribute('aria-label',d.toDateString()+', '+evs.length+' socials');
+    b.setAttribute('aria-label',d.toDateString()+', '+eventCount(evs.length));
     let h='<span class="n">'+d.getDate()+'</span>';
     evs.slice(0,3).forEach(e=>{const gg=S.going.includes(e.id);
       h+='<span class="chip'+(gg?' going':'')+'" style="--c:'+club(e.club).color+'">'+esc((e.nt?'':e.s+' ')+e.t)+'</span>'});
@@ -273,7 +398,22 @@ function renderCal(){
 function renderAgenda(){
   $('dayTitle').textContent=new Date(sel+'T00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
   const A=$('agenda'),evs=byDay(sel);A.innerHTML='';
-  if(!evs.length){A.innerHTML='<p class="empty">No socials this day. Pick another day, or turn on more organizers.</p>';return}
+  $('dayCount').textContent=eventCount(evs.length);
+  if(!evs.length){
+    const empty=document.createElement('p');empty.className='empty';
+    empty.textContent=query||S.on.length||S.onTypes.length||S.onDances.length
+      ?'No events match on this day. Try another date or clear some filters.'
+      :'No dance events on this day.';
+    A.appendChild(empty);
+    const next=nextUpcomingEvent(sel);
+    if(next){
+      const jump=document.createElement('button');jump.className='empty-action';jump.type='button';
+      jump.textContent='Jump to next event · '+fmtDay(next.date);
+      jump.onclick=()=>{sel=next.date;view=new Date(next.date+'T00:00');view.setDate(1);render();$('dayTitle').scrollIntoView({behavior:'smooth',block:'center'})};
+      A.appendChild(jump);
+    }
+    return;
+  }
   evs.forEach(e=>{
     const c=club(e.club),g=S.going.includes(e.id);
     const el=document.createElement('div');el.className='ev';el.style.setProperty('--c',c.color);
@@ -281,7 +421,8 @@ function renderAgenda(){
     const info=el.querySelector('.info');
     el.querySelector('b').textContent=e.t+' · '+c.name;
     const n=COUNTS[e.id]||0;
-    el.querySelector('.meta').textContent=(e.multi?fmtRange(e)+' · day '+(Math.round((new Date(e.d)-new Date(e.first))/864e5)+1)+' of '+(Math.round((new Date(e.last)-new Date(e.first))/864e5)+1):e.nt?'':e.s+'–'+e.e)+(e.v&&(e.multi||!e.nt)?' · ':'')+(e.v||'')+(SB?' · '+n+' going':'');
+    const schedule=e.multi?fmtRange(e)+' · day '+(Math.round((new Date(e.d)-new Date(e.first))/864e5)+1)+' of '+(Math.round((new Date(e.last)-new Date(e.first))/864e5)+1):eventTime(e);
+    el.querySelector('.meta').textContent=[schedule,e.v,SB?`${n} going`:null].filter(Boolean).join(' · ');
     if(e.type!=='Social'){const bd=document.createElement('span');bd.className='badge';bd.textContent=e.type;el.querySelector('b').after(bd)}
     e.dances.slice().reverse().forEach(x=>{const bd=document.createElement('span');bd.className='badge dance';bd.textContent=x;el.querySelector('b').after(bd)});
     const ds=e.x||c.desc||'',us=safeUrl(e.u===undefined?c.url||'':e.u);
@@ -304,39 +445,51 @@ const fmtDay=k=>new Date(k+'T00:00').toLocaleDateString('en-GB',{weekday:'short'
 const fmtRange=e=>fmtDay(e.first)+' – '+fmtDay(e.last);
 function renderUpcoming(){
   const box=$('upcoming');box.innerHTML='';
-  let any=false;
-  for(let i=0;i<180;i++){
-    const d=new Date(TODAY);d.setDate(d.getDate()+i);const k=key(d);
-    byDay(k).forEach(e=>{
-      if(e.multi&&i>0&&k!==e.first)return;
-      any=true;
-      const c=club(e.club),g=S.going.includes(e.id);
-      const b=document.createElement('button');b.className='up';b.style.setProperty('--c',c.color);
-      const w=document.createElement('div');w.className='when';
-      w.textContent=e.multi?fmtRange(e):fmtDay(k)+(e.nt?'':' · '+e.s+'–'+e.e);
-      const t=document.createElement('div');t.className='what';
-      const n=document.createElement('b');n.textContent=e.t;
-      const m=document.createElement('span');m.className='meta';
-      m.textContent=' · '+c.name+(e.v?' · '+e.v:'')+(SB?' · '+(COUNTS[e.id]||0)+' going':'');
-      t.append(n);
-      if(e.type!=='Social'){const bd=document.createElement('span');bd.className='badge';bd.textContent=e.type;t.append(bd)}
-      e.dances.forEach(x=>{const bd=document.createElement('span');bd.className='badge dance';bd.textContent=x;t.append(bd)});
-      t.append(m);b.append(w,t);
-      if(g){const x=document.createElement('span');x.className='going-tag';x.textContent='Going ✓';b.appendChild(x)}
-      b.onclick=()=>{sel=k;view=new Date(d.getFullYear(),d.getMonth(),1);render();$('title').scrollIntoView({behavior:'smooth',block:'start'})};
-      box.appendChild(b);
-    });
+  const entries=upcomingEntries();
+  $('upcomingCount').textContent=eventCount(entries.length);
+  if(!entries.length){
+    box.innerHTML='<p class="empty">No upcoming events match your filters. Try clearing a filter or search.</p>';
+    return;
   }
-  if(!any)box.innerHTML='<p class="empty">No upcoming socials. Turn on more organizers.</p>';
+  entries.forEach(({event:e,date:k})=>{
+    const c=club(e.club),g=S.going.includes(e.id);
+    const card=document.createElement('article');card.className='up';card.style.setProperty('--c',c.color);
+    const main=document.createElement('button');main.type='button';main.className='up-main';
+    main.setAttribute('aria-label','Show '+e.t+' on '+fmtDay(k));
+    const w=document.createElement('div');w.className='when';
+    w.textContent=e.multi?fmtRange(e):fmtDay(k)+(eventTime(e)?' · '+eventTime(e):'');
+    const t=document.createElement('div');t.className='what';
+    const n=document.createElement('b');n.textContent=e.t;
+    const m=document.createElement('span');m.className='meta';
+    m.textContent=[c.name,e.v,SB?`${COUNTS[e.id]||0} going`:null].filter(Boolean).join(' · ');
+    t.append(n);
+    if(e.type!=='Social'){const bd=document.createElement('span');bd.className='badge';bd.textContent=e.type;t.append(bd)}
+    e.dances.forEach(x=>{const bd=document.createElement('span');bd.className='badge dance';bd.textContent=x;t.append(bd)});
+    t.append(m);main.append(w,t);
+    main.onclick=()=>{sel=k;view=new Date(k+'T00:00');view.setDate(1);setCalendarView('month');render();$('title').scrollIntoView({behavior:'smooth',block:'start'})};
+    const going=document.createElement('button');going.type='button';going.className='btn go attendance';
+    going.setAttribute('aria-pressed',g);going.textContent=g?'Going ✓':'Mark as going';
+    going.onclick=()=>{S.going=g?S.going.filter(x=>x!==e.id):S.going.concat(e.id);save();render();pushGoing(e.id,!g)};
+    card.append(main,going);box.appendChild(card);
+  });
 }
-function render(){renderClubs();renderTypes();renderCal();renderAgenda();renderUpcoming()}
-function pruneOrganizerFilters(){
-  const known=new Set([...CLUBS.map(c=>c.id),...(D.weekly||[]).map(e=>e.club),...(D.events||[]).map(e=>e.club)]);
-  const selected=S.on.filter(id=>known.has(id));
-  if(selected.length!==S.on.length){S.on=selected;save()}
+function render(){renderClubs();renderTypes();renderCal();renderAgenda();renderUpcoming();setCalendarView(calendarViewMode)}
+function pruneFilters(){
+  const ids=organizerIds(),styles=danceStyles();
+  const on=S.on.filter(id=>ids.includes(id)),onDances=S.onDances.filter(x=>styles.includes(x));
+  if(on.length!==S.on.length||onDances.length!==S.onDances.length){S.on=on;S.onDances=onDances;save()}
 }
 
 $('dows').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<div class="dow">'+x+'</div>').join('');
+$('monthMode').onclick=()=>setCalendarView('month');
+$('agendaMode').onclick=()=>setCalendarView('upcoming');
+$('eventSearch').addEventListener('input',()=>{
+  query=$('eventSearch').value.trim().toLocaleLowerCase();
+  updateFilterSummary();renderCal();renderAgenda();renderUpcoming();
+});
+$('clearSearch').onclick=()=>{
+  $('eventSearch').value='';query='';updateFilterSummary();renderCal();renderAgenda();renderUpcoming();$('eventSearch').focus();
+};
 $('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);renderCal()};
 $('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);renderCal()};
 $('today').onclick=()=>{view=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);sel=key(TODAY);render()};
@@ -347,16 +500,15 @@ window.addCalendarEvents=events=>{
     if(e.eventId&&[...(D.weekly||[]),...(D.events||[])].some(item=>item.eventId===e.eventId))return;
     if(Number.isInteger(e.weekday))(D.weekly||(D.weekly=[])).push(e);else (D.events||(D.events=[])).push(e);
     if(e.type&&!TYPES.includes(e.type))TYPES.push(e.type);
-    (e.dances||[]).forEach(d=>{if(!DANCES.includes(d))DANCES.push(d)});
   });
-  pruneOrganizerFilters();
+  pruneFilters();
   render();
 };
 window.setCalendarAdmin=value=>{calendarAdmin=value===true;renderAgenda()};
 window.removeCalendarEvent=id=>{
   D.weekly=(D.weekly||[]).filter(event=>event.eventId!==id);
   D.events=(D.events||[]).filter(event=>event.eventId!==id);
-  pruneOrganizerFilters();
+  pruneFilters();
   render();
 };
 </script>

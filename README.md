@@ -32,9 +32,11 @@ unpublishes it and retains its record with status `rejected`; it cannot be
 restored through the current interface.
 
 Existing weekly and one-off entries remain in `data.js`; this version does not
-migrate them to Neon. Organizers and the calendar's base dance-filter list are
-also configured there. The submission form suggests organizers and dance styles
-from these events and published Neon events, and allows adding new entries.
+migrate them to Neon. Organizer names, colors and websites are also configured
+there. The calendar's organizer and dance style filters, and the submission
+form's choices, come only from published Neon events, so organizers and styles
+used only in `data.js` appear on events without a filter. The form also allows
+adding new organizers and styles.
 New submissions are stored separately and require approval. Events in `data.js`
 cannot be edited or removed through the administrator interface.
 

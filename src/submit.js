@@ -77,7 +77,7 @@ function addOrganizer({ id, name }, checked = false) {
 function renderOrganizerOptions() {
   const selected = $('eventOrganizers').querySelector('input:checked')?.value;
   const focused = document.activeElement?.name === 'club' ? document.activeElement.value : null;
-  const events = [...window.CALENDAR.weekly, ...window.CALENDAR.events, ...publishedEvents,
+  const events = [...publishedEvents,
     ...[...customOrganizers, ...(selected ? [selected] : [])].map(club => ({ club }))];
   const organizers = organizersFromEvents(events, window.CALENDAR.clubs);
   $('eventOrganizers').replaceChildren();
@@ -88,7 +88,7 @@ function renderOrganizerOptions() {
 function renderDanceOptions() {
   const selected = new Set([...$('eventDances').querySelectorAll('input:checked')].map(input => input.value));
   const focused = document.activeElement?.name === 'dances' ? document.activeElement.value : null;
-  const events = [...window.CALENDAR.weekly, ...window.CALENDAR.events, ...publishedEvents, { dances: [...customDances, ...selected] }];
+  const events = [...publishedEvents, { dances: [...customDances, ...selected] }];
   const styles = danceStylesFromEvents(events);
   $('eventDances').replaceChildren();
   for (const style of styles) addDance(style, selected.has(style));
@@ -122,7 +122,7 @@ async function loadEventOptions() {
   try {
     showPublishedEvents(await fetchPublishedEvents());
   } catch (error) {
-    $('eventOptionsStatus').textContent = 'Unable to load online choices: ' + error.message + '. Showing choices from local events, if any.';
+    $('eventOptionsStatus').textContent = 'Unable to load online choices: ' + error.message + '. You can still add your own below.';
     $('retryEventOptions').hidden = false;
   }
 }

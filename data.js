@@ -12,9 +12,8 @@ window.CALENDAR = {
   // The anon key is public by design; leave both empty to hide counts.
   supabase: { url: 'https://omchirosvaavxmdmxear.supabase.co', anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9tY2hpcm9zdmFhdnhtZG14ZWFyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3NjQ0NTMsImV4cCI6MjEwODM0MDQ1M30.r5jfDYLjt4TyEemL7SnqUFJlQsS-k8eA-3uAd1N6nC0' },
 
-  dances: ['Bachata', 'Salsa', 'Zouk', 'Kizomba', 'WCS', 'Swing', 'Cha-Cha-Cha'],
-
-  // One entry per organizer (the `clubs` list). "id" is a short code you reuse as `club:` below.
+  // Display details per organizer (name, color, website). "id" is a short code you reuse as `club:` below.
+  // The organizer filters and choices themselves come only from events in the database.
   clubs: [
     { id: 'arctic-westies', name: 'Arctic Westies', color: '#87cefa', url: 'https://arcticwesties.no/' },
     { id: 'tromso-salsaklubb', name: 'Tromsø Salsaklubb', color: '#e4572e', url: 'https://tromsosalsaklubb.com/timeplan-var-2025/' },
@@ -34,7 +33,7 @@ window.CALENDAR = {
   ],
 
   // dances: optional list of tags, e.g. dances: ['Salsa', 'Bachata']. Works on weekly and one-off entries.
-  // Allowed: Bachata, Salsa, Zouk, Kizomba, WCS, Swing, Cha-Cha-Cha (change with `dances: [...]` at the top of this object).
+  // They show as badges; the dance style filters come only from events in the database.
   // One-off events. date: YYYY-MM-DD. All fields except club (organizer id), title, date, start, end are optional.
   // type: optional, one of 'Social' (default), 'Event'. Each gets a filter in the sidebar.
   // To change the list, set `types: [...]` at the top of this object.
