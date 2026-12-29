@@ -178,21 +178,21 @@ textarea{min-height:90px;resize:vertical}
         <div class="bar-title">
           <p class="eyebrow">DISCOVER</p>
           <h2 id="title"></h2>
-          <p id="calendarHint" class="muted">Choose a day to see what’s happening.</p>
+          <p id="calendarHint" class="muted">Browse upcoming socials and events.</p>
         </div>
         <div class="bar-actions">
           <div class="view-switch" role="group" aria-label="Calendar view">
-            <button id="monthMode" type="button" aria-pressed="true">Month</button>
-            <button id="agendaMode" type="button" aria-pressed="false">Upcoming</button>
+            <button id="agendaMode" type="button" aria-pressed="true">Upcoming</button>
+            <button id="monthMode" type="button" aria-pressed="false">Calendar</button>
           </div>
-          <div id="monthControls" class="month-controls">
+          <div id="monthControls" class="month-controls" hidden>
             <button class="btn" id="prev" aria-label="Previous month">‹</button>
             <button class="btn" id="today">Today</button>
             <button class="btn" id="next" aria-label="Next month">›</button>
           </div>
         </div>
       </div>
-      <section id="monthView" aria-label="Calendar month view">
+      <section id="monthView" aria-label="Calendar month view" hidden>
         <div class="grid" id="dows"></div>
         <div class="grid" id="cal"></div>
         <section class="agenda" aria-live="polite">
@@ -204,7 +204,7 @@ textarea{min-height:90px;resize:vertical}
           <div id="agenda"></div>
         </section>
       </section>
-      <section id="agendaView" class="agenda upcoming" aria-label="Upcoming dance events" hidden>
+      <section id="agendaView" class="agenda upcoming" aria-label="Upcoming dance events">
         <div class="section-heading">
           <div>
             <p class="eyebrow">UP NEXT</p>
@@ -258,7 +258,8 @@ const OLDEST_VISIBLE=new Date(TODAY);OLDEST_VISIBLE.setDate(OLDEST_VISIBLE.getDa
 let view=new Date(TODAY.getFullYear(),TODAY.getMonth(),1),sel=key(TODAY);
 let S={on:[],going:[],onTypes:[],onDances:[]};
 let query='';
-let calendarViewMode=window.matchMedia('(max-width: 760px)').matches?'upcoming':'month';
+let calendarViewMode='upcoming';
+let eventsLoaded=false;
 let calendarAdmin=false;
 try{const r=localStorage.getItem('tromso-dance');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem('tromso-dance',JSON.stringify(S))}catch(e){}};
@@ -441,6 +442,7 @@ const fmtDay=k=>new Date(k+'T00:00').toLocaleDateString('en-GB',{weekday:'short'
 const fmtRange=e=>fmtDay(e.first)+' – '+fmtDay(e.last);
 function renderUpcoming(){
   const box=$('upcoming');box.innerHTML='';
+  if(!eventsLoaded)return;
   const entries=upcomingEntries();
   $('upcomingCount').textContent=eventCount(entries.length);
   if(!entries.length){
@@ -502,6 +504,7 @@ function migrateGoing(events){
 }
 window.setOrganizers=organizers=>{CLUBS=organizers};
 window.addCalendarEvents=events=>{
+  eventsLoaded=true;
   migrateGoing(events);
   events.forEach(e=>{
     if(allEvents().some(item=>item.eventId===e.eventId))return;
