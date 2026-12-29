@@ -41,8 +41,9 @@ INSERT INTO organizers (id, name, color, url)
 VALUES ('the-id-used-on-events', 'Display name', '#87cefa', 'https://example.com/');
 ```
 
-The organizer and dance style filters and form choices are derived from the
-published events. The page title and "Buy me a coffee" link are in `index.html`.
+The calendar's organizer and dance style filters are derived from ongoing and
+upcoming events; the submit form offers choices from all published events. The
+page title and "Buy me a coffee" link are in `index.html`.
 New submissions require approval.
 
 ## Event submission email notifications

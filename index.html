@@ -284,21 +284,30 @@ const mk=(o,k)=>{
   const s=!multi||k===first?o.start:'00:00',e=!multi||k===last?o.end:'24:00';
   return{id:'neon|'+o.eventId+(o.weekday===undefined?'':'|'+k),eventId:o.eventId,weekday:o.weekday,club:o.club,t:o.title,d:k,s:multi&&k===first&&!o.start?'00:00':s,e:multi&&k===last&&!o.end?'24:00':e,v:o.venue,x:o.desc,u:o.url,nt:!o.start,type:o.type||'Social',dances:o.dances||[],first,last,multi};
 };
+function occursOn(w,d,k){
+  if(d.getDay()!==w.weekday||(w.from&&k<w.from)||(w.until&&k>w.until))return false;
+  if(w.every>1){const days=Math.round((d-new Date((w.from||'2000-01-03')+'T00:00'))/864e5);if(Math.floor(days/7)%w.every)return false}
+  return true;
+}
+// Ongoing or upcoming: a one-off that has not ended, or a series with an occurrence left.
+function isCurrent(o){
+  if(o.weekday===undefined)return (o.endDate||o.date)>=key(TODAY);
+  const d=o.from>key(TODAY)?new Date(o.from+'T00:00'):new Date(TODAY);
+  for(let i=0;i<7*(o.every||1);i++,d.setDate(d.getDate()+1)){if(occursOn(o,d,key(d)))return true}
+  return false;
+}
 function eventsOn(k){
   if(k<key(OLDEST_VISIBLE))return [];
   const d=new Date(k+'T00:00'),out=[];
-  D.weekly.forEach(w=>{
-    if(d.getDay()!==w.weekday||(w.from&&k<w.from)||(w.until&&k>w.until))return;
-    if(w.every>1){const days=Math.round((d-new Date((w.from||'2000-01-03')+'T00:00'))/864e5);if(Math.floor(days/7)%w.every)return}
-    out.push(mk(w,k));
-  });
+  D.weekly.forEach(w=>{if(occursOn(w,d,k))out.push(mk(w,k))});
   D.events.forEach(e=>{if(k>=e.date&&k<=(e.endDate||e.date))out.push(mk(e,k))});
   return out;
 }
 const TYPES=['Social','Event'];
 const allEvents=()=>[...D.weekly,...D.events];
-const organizerIds=()=>[...new Set(allEvents().map(o=>o.club).filter(Boolean))];
-const danceStyles=()=>[...new Set(allEvents().flatMap(o=>o.dances||[]))].sort((a,b)=>a.localeCompare(b));
+const currentEvents=()=>allEvents().filter(isCurrent);
+const organizerIds=()=>[...new Set(currentEvents().map(o=>o.club).filter(Boolean))];
+const danceStyles=()=>[...new Set(currentEvents().flatMap(o=>o.dances||[]))].sort((a,b)=>a.localeCompare(b));
 const danceOk=e=>!S.onDances.length||e.dances.some(x=>S.onDances.includes(x));
 const searchableText=e=>[e.t,e.v,e.x,e.type,...e.dances,club(e.club).name].filter(Boolean).join(' ').toLocaleLowerCase();
 const byDay=k=>eventsOn(k).filter(e=>(!S.on.length||S.on.includes(e.club))&&(!S.onTypes.length||S.onTypes.includes(e.type))&&danceOk(e)&&(!query||searchableText(e).includes(query))).sort((a,b)=>mins(a.s)-mins(b.s));
